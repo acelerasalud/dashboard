@@ -7,6 +7,9 @@ const auth = (session: { userId: string; email: string } | null): AuthGateway =>
   async getSession() {
     return ok(session);
   },
+  async getAccessToken() {
+    return ok(session ? "token" : null);
+  },
   async signInWithPassword() {
     return ok({ userId: "1", email: "a@b.c" });
   },

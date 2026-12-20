@@ -14,6 +14,7 @@ export type AccessState =
 
 export interface AuthGateway {
   getSession(): Promise<Result<AuthSession | null, AppError>>;
+  getAccessToken(): Promise<Result<string | null, AppError>>;
   signInWithPassword(email: string, password: string): Promise<Result<AuthSession, AppError>>;
   sendMagicLink(email: string): Promise<Result<void, AppError>>;
   signOut(): Promise<Result<void, AppError>>;

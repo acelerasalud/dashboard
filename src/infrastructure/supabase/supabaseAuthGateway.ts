@@ -29,6 +29,14 @@ export class SupabaseAuthGateway implements AuthGateway {
     return ok(toSession(session?.user.id, session?.user.email ?? undefined));
   }
 
+  async getAccessToken(): Promise<Result<string | null, AppError>> {
+    const { data, error } = await this.client.auth.getSession();
+    if (error) {
+      return err(fromUnknown(error, "No se pudo leer el token de sesión."));
+    }
+    return ok(data.session?.access_token ?? null);
+  }
+
   async signInWithPassword(email: string, password: string): Promise<Result<AuthSession, AppError>> {
     const { data, error } = await this.client.auth.signInWithPassword({ email, password });
     if (error) {

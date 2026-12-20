@@ -19,6 +19,18 @@ Estas variables se inyectan en el build de Vite. No son secretos de servidor, pe
 | `VITE_SUPABASE_URL` | URL del proyecto Supabase (`https://<ref>.supabase.co`) |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Publishable key (`sb_publishable_…`) o anon key legacy |
 
+La Netlify Function del mini chat también necesita esas variables en runtime (scope **Functions**). Acepta además `SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` o `SUPABASE_ANON_KEY`. Nunca configures la service role key.
+
+## Mini chat Claude
+
+| Variable | Uso |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Opcional. Si existe, tiene prioridad sobre la clave inyectada por AI Gateway |
+| `ANTHROPIC_BASE_URL` | Inyectada por Netlify AI Gateway en runtime |
+| `CLAUDE_MODEL` | Opcional. Por defecto `claude-sonnet-4-6` |
+
+Sin `ANTHROPIC_API_KEY` ni `ANTHROPIC_BASE_URL`, `/api/dashboard-ai-chat` responde `503`. AI Gateway requiere al menos un deploy de producción.
+
 Copia `.env.example` a `.env` en local. En Netlify, configúralas en **Site configuration → Environment variables** y vuelve a desplegar: Vite las inlinea en el build.
 
 ## Variables prohibidas en el frontend
