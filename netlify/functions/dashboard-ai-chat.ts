@@ -66,6 +66,9 @@ async function loadDashboardSnapshot(
     deliveryMentors,
     deliveryClients,
     deliveryAlerts,
+    contentSummary,
+    contentCreations,
+    contentIdeas,
   ] = await Promise.allSettled([
     supabase.from("v_cerrado_cohort_monthly").select("*").order("month_key"),
     supabase.from("v_funnel_cohort_monthly").select("*").order("month_key"),
@@ -77,6 +80,9 @@ async function loadDashboardSnapshot(
     supabase.from("v_delivery_mentor_summary").select("*").order("sort_order"),
     supabase.from("v_delivery_clients").select("*"),
     supabase.from("v_delivery_alerts").select("*").in("status", ["abierta", "en_curso"]),
+    supabase.from("v_content_calendar_summary").select("*").maybeSingle(),
+    supabase.from("v_content_bot_creations").select("*").order("created_date", { ascending: false }).limit(15),
+    supabase.from("v_content_fathom_ideas").select("*").limit(15),
   ]);
 
   const clientsSlice = sliceFromResult("v_delivery_clients", deliveryClients);
@@ -138,6 +144,11 @@ async function loadDashboardSnapshot(
       mentors: sliceFromResult("v_delivery_mentor_summary", deliveryMentors),
       clients: clientsSlice,
       alerts: sliceFromResult("v_delivery_alerts", deliveryAlerts),
+    },
+    contenido: {
+      calendarSummary: sliceFromResult("v_content_calendar_summary", contentSummary),
+      botCreations: sliceFromResult("v_content_bot_creations", contentCreations),
+      fathomIdeas: sliceFromResult("v_content_fathom_ideas", contentIdeas),
     },
     clientDetails,
   };

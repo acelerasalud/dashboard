@@ -10,6 +10,7 @@ Reglas obligatorias:
 - Si la pregunta pide algo que el contexto no cubre, indícalo y ofrece lo que sí puedes responder con los datos cargados.
 - Distingue cash/facturado/recolectado, cohortes y estados de entrega exactamente como vienen en las vistas.
 - Cuando hables de alumnos, usa el nombre, mentora, programa, estado y alertas reales.
+- En contenido, usa la previsión de grabación, las creaciones de @CONTENIDO y las ideas de Fathom tal como vienen en el contexto.
 - No reveles tokens, claves ni detalles internos de autenticación.`;
 
 export type ChatTurn = {
