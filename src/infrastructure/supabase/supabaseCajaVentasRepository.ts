@@ -26,6 +26,7 @@ import {
   mapCerradoKpi,
   mapCerradoRow,
   mapCloser,
+  mapCloserPerformance,
   mapFunnelCallsWeekly,
   mapFunnelCohortMonthly,
   mapFunnelCohortRange,
@@ -135,6 +136,7 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       cerradoRange,
       funnelRange,
       funnelCallsWeekly,
+      closersPerformance,
     ] = await Promise.all([
       this.client.from("reporting_months").select("*").in("month_key", monthKeys).order("month_key"),
       this.client.from("reporting_weeks").select("*").in("month_key", monthKeys).order("sort_order"),
@@ -160,6 +162,7 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       this.client.rpc("get_cerrado_cohort_range", { p_start: range.start, p_end: range.end }),
       this.client.rpc("get_funnel_cohort_range", { p_start: range.start, p_end: range.end }),
       this.client.rpc("get_funnel_calls_weekly", { p_start: range.start, p_end: range.end }),
+      this.client.rpc("get_closers_performance_range", { p_start: range.start, p_end: range.end }),
     ]);
 
     const firstError = [
@@ -187,6 +190,7 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       cerradoRange,
       funnelRange,
       funnelCallsWeekly,
+      closersPerformance,
     ].find((result) => result.error);
     if (firstError?.error) {
       return err(fromPostgrest(firstError.error.message, firstError.error.code));
@@ -219,6 +223,11 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
     const mappedSpend = mapMany(adSpend.data ?? [], mapAdSpendDaily, "ad_spend_daily");
     const mappedFunnelRange = mapMany(funnelRange.data ?? [], mapFunnelCohortRange, "get_funnel_cohort_range");
     const mappedCallsWeekly = mapMany(funnelCallsWeekly.data ?? [], mapFunnelCallsWeekly, "get_funnel_calls_weekly");
+    const mappedClosersPerformance = mapMany(
+      closersPerformance.data ?? [],
+      mapCloserPerformance,
+      "get_closers_performance_range",
+    );
 
     for (const mapped of [
       mappedWeeks,
@@ -241,6 +250,7 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       mappedSpend,
       mappedFunnelRange,
       mappedCallsWeekly,
+      mappedClosersPerformance,
     ]) {
       if (!mapped.ok) {
         return err(fromMapping(mapped.error));
@@ -309,6 +319,7 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       pendingBalances: mappedPending.ok ? mappedPending.value : [],
       projections: mappedProj.ok ? mappedProj.value : [],
       notes: mappedNotes.ok ? mappedNotes.value : [],
+      closersPerformance: mappedClosersPerformance.ok ? mappedClosersPerformance.value : [],
     });
   }
 }

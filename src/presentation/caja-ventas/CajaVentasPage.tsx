@@ -1,13 +1,14 @@
 import type { CajaVentasSnapshot } from "../../application/caja-ventas/dtos";
-import type { SubtabCode } from "../../domain/caja-ventas/entities";
+import type { CajaSubtabCode } from "../../domain/caja-ventas/entities";
 import type { MoneyView } from "./money";
 import { BackendTab } from "./tabs/BackendTab";
 import { Balance100kTab } from "./tabs/Balance100kTab";
 import { CashAtrasadoTab } from "./tabs/CashAtrasadoTab";
 import { CerradoTab } from "./tabs/CerradoTab";
+import { ClosersTab } from "./tabs/ClosersTab";
 import { FunnelTab } from "./tabs/FunnelTab";
 
-export const CAJA_SUBTABS: { id: SubtabCode; label: string }[] = [
+export const CAJA_SUBTABS: { id: CajaSubtabCode; label: string }[] = [
   { id: "cerrado", label: "1. Cerrado" },
   { id: "vsl", label: "2. VSL" },
   { id: "social", label: "3. Social Media Funnel" },
@@ -15,11 +16,12 @@ export const CAJA_SUBTABS: { id: SubtabCode; label: string }[] = [
   { id: "backend", label: "5. Back-end" },
   { id: "cash_atrasado", label: "6. CASH atrasado" },
   { id: "balance_100k", label: "7. Balance 100k" },
+  { id: "closers", label: "8. Closers" },
 ];
 
 type Props = {
   snapshot: CajaVentasSnapshot;
-  subtab: SubtabCode;
+  subtab: CajaSubtabCode;
   money: MoneyView;
 };
 
@@ -39,5 +41,7 @@ export function CajaVentasPage({ snapshot, subtab, money }: Props) {
       return <CashAtrasadoTab snapshot={snapshot} week="all" money={money} />;
     case "balance_100k":
       return <Balance100kTab snapshot={snapshot} week="all" money={money} />;
+    case "closers":
+      return <ClosersTab snapshot={snapshot} money={money} />;
   }
 }
