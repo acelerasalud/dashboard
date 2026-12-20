@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import type { Currency } from "../../domain/caja-ventas/currency";
 import type { DashboardUser, ReportingMonth, ReportingWeek, WeekFilter } from "../../domain/caja-ventas/entities";
+import { CurrencyToggle } from "../shared/CurrencyToggle";
 import { Logo } from "../shared/Logo";
 
 export const MAIN_TABS = [
@@ -18,10 +20,12 @@ type Props = {
   month: ReportingMonth | null;
   weeks: readonly ReportingWeek[];
   week: WeekFilter;
+  currency: Currency;
   mainTab: MainTabId;
   subtabs?: ReactNode;
   onMonthChange: (monthKey: string) => void;
   onWeekChange: (week: WeekFilter) => void;
+  onCurrencyChange: (currency: Currency) => void;
   onMainTabChange: (tab: MainTabId) => void;
   onSignOut: () => void;
   children: ReactNode;
@@ -33,10 +37,12 @@ export function EvoShell({
   month,
   weeks,
   week,
+  currency,
   mainTab,
   subtabs,
   onMonthChange,
   onWeekChange,
+  onCurrencyChange,
   onMainTabChange,
   onSignOut,
   children,
@@ -70,6 +76,7 @@ export function EvoShell({
                 <option key={item.monthKey} value={item.monthKey}>{item.label}</option>
               ))}
             </select>
+            <CurrencyToggle currency={currency} onChange={onCurrencyChange} />
             <div className="userchip">
               <div>
                 <b>{user.fullName}</b>

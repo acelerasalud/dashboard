@@ -11,11 +11,15 @@ import {
   type BalanceSummary,
   type BalanceWeeklyRow,
   type CashAtrasadoRow,
+  type CerradoCohortMonthly,
+  type CerradoCohortWeekly,
   type CerradoKpiRow,
   type CerradoRow,
   type Closer,
   type DashboardRole,
   type DashboardUser,
+  type FunnelCohortMonthly,
+  type FunnelCohortWeekly,
   type FunnelMixRow,
   type FunnelOperation,
   type FunnelPerformanceRow,
@@ -223,17 +227,33 @@ export function mapCerradoRow(input: unknown): Result<CerradoRow, MappingError> 
   const inExcel = asBoolean(row.value.in_excel, "in_excel");
   const clientName = asString(row.value.client_name, "client_name");
   const funnel = asEnum(row.value.funnel, FUNNELS, "funnel");
-  const realReceived = asNumber(row.value.real_received_eur, "real_received_eur");
   const billed = asNumber(row.value.billed_eur, "billed_eur");
+  const billedUsd = asNumberOrNull(row.value.billed_usd, "billed_usd");
+  const cohortCollected = asNumberOrNull(row.value.cohort_collected_eur, "cohort_collected_eur");
+  const realReceived = asNumberOrNull(row.value.real_received_eur, "real_received_eur");
   const status = asEnum(row.value.reconciliation_status, RECONCILIATION_STATUSES, "reconciliation_status");
   const tone = asEnum(row.value.status_badge_tone, BADGE_TONES, "status_badge_tone");
   const statusLabel = asString(row.value.status_label, "status_label");
   const moved = asBoolean(row.value.moved_to_delayed_cash, "moved_to_delayed_cash");
   const excelReceived = asNumberOrNull(row.value.excel_received_eur, "excel_received_eur");
   const excelBilled = asNumberOrNull(row.value.excel_billed_eur, "excel_billed_eur");
-  for (const result of [id, monthKey, weekCode, inExcel, clientName, funnel, realReceived, billed, status, tone, statusLabel, moved, excelReceived, excelBilled]) {
+  for (const result of [id, monthKey, weekCode, inExcel, clientName, funnel, billed, billedUsd, cohortCollected, realReceived, status, tone, statusLabel, moved, excelReceived, excelBilled]) {
     if (!result.ok) return result;
   }
+  const collectedEur = (cohortCollected as { value: number | null }).value ?? (realReceived as { value: number | null }).value;
+  if (collectedEur === null) {
+    return err({ code: "mapping", message: "Campo numérico inválido: cohort_collected_eur" });
+  }
+  const collectedUsd = asNumberOrNull(row.value.cohort_collected_usd, "cohort_collected_usd");
+  const sameMonth = asNumberOrNull(row.value.collected_same_month_eur, "collected_same_month_eur");
+  const laterEur = asNumberOrNull(row.value.collected_later_months_eur, "collected_later_months_eur");
+  const laterUsd = asNumberOrNull(row.value.collected_later_months_usd, "collected_later_months_usd");
+  const pending = asNumberOrNull(row.value.cohort_pending_eur, "cohort_pending_eur");
+  const linked = asNumberOrNull(row.value.linked_payments_count, "linked_payments_count");
+  for (const result of [collectedUsd, sameMonth, laterEur, laterUsd, pending, linked]) {
+    if (!result.ok) return result;
+  }
+  const billedEur = (billed as { value: number }).value;
   return ok({
     id: (id as { value: string }).value,
     monthKey: (monthKey as { value: string }).value,
@@ -248,13 +268,22 @@ export function mapCerradoRow(input: unknown): Result<CerradoRow, MappingError> 
     excelReceivedEur: (excelReceived as { value: number | null }).value,
     excelBilledEur: (excelBilled as { value: number | null }).value,
     excelBilledLabel: asStringOrNull(row.value.excel_billed_label),
-    realReceivedEur: (realReceived as { value: number }).value,
-    billedEur: (billed as { value: number }).value,
+    realReceivedEur: collectedEur,
+    billedEur,
+    billedUsd: (billedUsd as { value: number | null }).value,
     reconciliationStatus: (status as { value: ReconciliationStatus }).value,
     statusBadgeTone: (tone as { value: BadgeTone }).value,
     statusLabel: (statusLabel as { value: string }).value,
     movedToDelayedCash: (moved as { value: boolean }).value,
     verificationNote: asStringOrNull(row.value.verification_note),
+    linkedPaymentsCount: (linked as { value: number | null }).value ?? 0,
+    cohortCollectedEur: collectedEur,
+    cohortCollectedUsd: (collectedUsd as { value: number | null }).value ?? 0,
+    collectedSameMonthEur: (sameMonth as { value: number | null }).value ?? collectedEur,
+    collectedLaterMonthsEur: (laterEur as { value: number | null }).value ?? 0,
+    collectedLaterMonthsUsd: (laterUsd as { value: number | null }).value ?? 0,
+    cohortPendingEur: (pending as { value: number | null }).value ?? Math.max(billedEur - collectedEur, 0),
+    lastPaymentDate: asStringOrNull(row.value.last_payment_date),
   });
 }
 
@@ -684,6 +713,183 @@ export function mapDashboardUser(input: unknown): Result<DashboardUser, MappingE
     fullName: (fullName as { value: string }).value,
     role: (role as { value: DashboardRole }).value,
     isActive: (isActive as { value: boolean }).value,
+  });
+}
+
+function parseNumberFields(
+  row: Row,
+  fields: readonly string[],
+): Result<Record<string, number>, MappingError> {
+  const parsed: Record<string, number> = {};
+  for (const field of fields) {
+    const value = asNumber(row[field], field);
+    if (!value.ok) return value;
+    parsed[field] = value.value;
+  }
+  return ok(parsed);
+}
+
+export function mapCerradoCohortMonthly(input: unknown): Result<CerradoCohortMonthly, MappingError> {
+  const row = requireRow(input, "v_cerrado_cohort_monthly");
+  if (!row.ok) return row;
+  const monthKey = asString(row.value.month_key, "month_key");
+  if (!monthKey.ok) return monthKey;
+  const parsed = parseNumberFields(row.value, [
+    "sales_rows",
+    "facturado_eur",
+    "facturado_usd",
+    "recolectado_de_lo_facturado_eur",
+    "recolectado_de_lo_facturado_usd",
+    "recolectado_en_mismo_mes_eur",
+    "recolectado_meses_posteriores_eur",
+    "recolectado_meses_posteriores_usd",
+    "recibido_de_anteriores_eur",
+    "recibido_de_anteriores_usd",
+    "pendiente_de_lo_facturado_eur",
+  ]);
+  if (!parsed.ok) return parsed;
+  return ok({
+    monthKey: monthKey.value,
+    salesRows: parsed.value.sales_rows,
+    facturadoEur: parsed.value.facturado_eur,
+    facturadoUsd: parsed.value.facturado_usd,
+    recolectadoDeLoFacturadoEur: parsed.value.recolectado_de_lo_facturado_eur,
+    recolectadoDeLoFacturadoUsd: parsed.value.recolectado_de_lo_facturado_usd,
+    recolectadoEnMismoMesEur: parsed.value.recolectado_en_mismo_mes_eur,
+    recolectadoMesesPosterioresEur: parsed.value.recolectado_meses_posteriores_eur,
+    recolectadoMesesPosterioresUsd: parsed.value.recolectado_meses_posteriores_usd,
+    recibidoDeAnterioresEur: parsed.value.recibido_de_anteriores_eur,
+    recibidoDeAnterioresUsd: parsed.value.recibido_de_anteriores_usd,
+    pendienteDeLoFacturadoEur: parsed.value.pendiente_de_lo_facturado_eur,
+  });
+}
+
+export function mapCerradoCohortWeekly(input: unknown): Result<CerradoCohortWeekly, MappingError> {
+  const row = requireRow(input, "v_cerrado_cohort_weekly");
+  if (!row.ok) return row;
+  const monthKey = asString(row.value.month_key, "month_key");
+  const weekCode = asEnum(row.value.week_code, WEEK_CODES, "week_code");
+  if (!monthKey.ok) return monthKey;
+  if (!weekCode.ok) return weekCode;
+  const parsed = parseNumberFields(row.value, [
+    "sort_order",
+    "sales_rows",
+    "facturado_eur",
+    "facturado_usd",
+    "recolectado_de_lo_facturado_eur",
+    "recolectado_de_lo_facturado_usd",
+    "recibido_de_anteriores_eur",
+    "recibido_de_anteriores_usd",
+    "pendiente_de_lo_facturado_eur",
+  ]);
+  if (!parsed.ok) return parsed;
+  return ok({
+    monthKey: monthKey.value,
+    weekCode: weekCode.value,
+    sortOrder: parsed.value.sort_order,
+    salesRows: parsed.value.sales_rows,
+    facturadoEur: parsed.value.facturado_eur,
+    facturadoUsd: parsed.value.facturado_usd,
+    recolectadoDeLoFacturadoEur: parsed.value.recolectado_de_lo_facturado_eur,
+    recolectadoDeLoFacturadoUsd: parsed.value.recolectado_de_lo_facturado_usd,
+    recibidoDeAnterioresEur: parsed.value.recibido_de_anteriores_eur,
+    recibidoDeAnterioresUsd: parsed.value.recibido_de_anteriores_usd,
+    pendienteDeLoFacturadoEur: parsed.value.pendiente_de_lo_facturado_eur,
+  });
+}
+
+export function mapFunnelCohortMonthly(input: unknown): Result<FunnelCohortMonthly, MappingError> {
+  const row = requireRow(input, "v_funnel_cohort_monthly");
+  if (!row.ok) return row;
+  const monthKey = asString(row.value.month_key, "month_key");
+  const funnel = asEnum(row.value.funnel, FUNNELS, "funnel");
+  if (!monthKey.ok) return monthKey;
+  if (!funnel.ok) return funnel;
+  const parsed = parseNumberFields(row.value, [
+    "dinero_invertido_eur",
+    "facturado_eur",
+    "facturado_usd",
+    "recolectado_de_lo_facturado_eur",
+    "recolectado_de_lo_facturado_usd",
+    "recolectado_meses_posteriores_eur",
+    "recibido_de_anteriores_eur",
+    "recibido_de_anteriores_usd",
+    "active_sales_count",
+    "clicks",
+    "impressions",
+    "nexus_opportunities_count",
+  ]);
+  if (!parsed.ok) return parsed;
+  const roasFacturado = asNumberOrNull(row.value.roas_facturado, "roas_facturado");
+  const cashRoas = asNumberOrNull(row.value.cash_collected_roas, "cash_collected_roas");
+  if (!roasFacturado.ok) return roasFacturado;
+  if (!cashRoas.ok) return cashRoas;
+  return ok({
+    monthKey: monthKey.value,
+    funnel: funnel.value,
+    dineroInvertidoEur: parsed.value.dinero_invertido_eur,
+    facturadoEur: parsed.value.facturado_eur,
+    facturadoUsd: parsed.value.facturado_usd,
+    recolectadoDeLoFacturadoEur: parsed.value.recolectado_de_lo_facturado_eur,
+    recolectadoDeLoFacturadoUsd: parsed.value.recolectado_de_lo_facturado_usd,
+    recolectadoMesesPosterioresEur: parsed.value.recolectado_meses_posteriores_eur,
+    recibidoDeAnterioresEur: parsed.value.recibido_de_anteriores_eur,
+    recibidoDeAnterioresUsd: parsed.value.recibido_de_anteriores_usd,
+    roasFacturado: roasFacturado.value,
+    cashCollectedRoas: cashRoas.value,
+    activeSalesCount: parsed.value.active_sales_count,
+    clicks: parsed.value.clicks,
+    impressions: parsed.value.impressions,
+    nexusOpportunitiesCount: parsed.value.nexus_opportunities_count,
+  });
+}
+
+export function mapFunnelCohortWeekly(input: unknown): Result<FunnelCohortWeekly, MappingError> {
+  const row = requireRow(input, "v_funnel_cohort_weekly");
+  if (!row.ok) return row;
+  const monthKey = asString(row.value.month_key, "month_key");
+  const weekCode = asEnum(row.value.week_code, WEEK_CODES, "week_code");
+  const funnel = asEnum(row.value.funnel, FUNNELS, "funnel");
+  if (!monthKey.ok) return monthKey;
+  if (!weekCode.ok) return weekCode;
+  if (!funnel.ok) return funnel;
+  const parsed = parseNumberFields(row.value, [
+    "sort_order",
+    "dinero_invertido_eur",
+    "facturado_eur",
+    "facturado_usd",
+    "recolectado_de_lo_facturado_eur",
+    "recolectado_de_lo_facturado_usd",
+    "recibido_de_anteriores_eur",
+    "recibido_de_anteriores_usd",
+    "active_sales_count",
+    "clicks",
+    "impressions",
+    "nexus_opportunities_count",
+  ]);
+  if (!parsed.ok) return parsed;
+  const roasFacturado = asNumberOrNull(row.value.roas_facturado, "roas_facturado");
+  const cashRoas = asNumberOrNull(row.value.cash_collected_roas, "cash_collected_roas");
+  if (!roasFacturado.ok) return roasFacturado;
+  if (!cashRoas.ok) return cashRoas;
+  return ok({
+    monthKey: monthKey.value,
+    weekCode: weekCode.value,
+    sortOrder: parsed.value.sort_order,
+    funnel: funnel.value,
+    dineroInvertidoEur: parsed.value.dinero_invertido_eur,
+    facturadoEur: parsed.value.facturado_eur,
+    facturadoUsd: parsed.value.facturado_usd,
+    recolectadoDeLoFacturadoEur: parsed.value.recolectado_de_lo_facturado_eur,
+    recolectadoDeLoFacturadoUsd: parsed.value.recolectado_de_lo_facturado_usd,
+    recibidoDeAnterioresEur: parsed.value.recibido_de_anteriores_eur,
+    recibidoDeAnterioresUsd: parsed.value.recibido_de_anteriores_usd,
+    roasFacturado: roasFacturado.value,
+    cashCollectedRoas: cashRoas.value,
+    activeSalesCount: parsed.value.active_sales_count,
+    clicks: parsed.value.clicks,
+    impressions: parsed.value.impressions,
+    nexusOpportunitiesCount: parsed.value.nexus_opportunities_count,
   });
 }
 

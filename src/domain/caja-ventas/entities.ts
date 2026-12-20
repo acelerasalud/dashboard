@@ -94,11 +94,115 @@ export type CerradoRow = {
   readonly excelBilledLabel: string | null;
   readonly realReceivedEur: number;
   readonly billedEur: number;
+  readonly billedUsd: number | null;
   readonly reconciliationStatus: ReconciliationStatus;
   readonly statusBadgeTone: BadgeTone;
   readonly statusLabel: string;
   readonly movedToDelayedCash: boolean;
   readonly verificationNote: string | null;
+  readonly linkedPaymentsCount: number;
+  readonly cohortCollectedEur: number;
+  readonly cohortCollectedUsd: number;
+  readonly collectedSameMonthEur: number;
+  readonly collectedLaterMonthsEur: number;
+  readonly collectedLaterMonthsUsd: number;
+  readonly cohortPendingEur: number;
+  readonly lastPaymentDate: string | null;
+};
+
+export type CerradoCohortMonthly = {
+  readonly monthKey: string;
+  readonly salesRows: number;
+  readonly facturadoEur: number;
+  readonly facturadoUsd: number;
+  readonly recolectadoDeLoFacturadoEur: number;
+  readonly recolectadoDeLoFacturadoUsd: number;
+  readonly recolectadoEnMismoMesEur: number;
+  readonly recolectadoMesesPosterioresEur: number;
+  readonly recolectadoMesesPosterioresUsd: number;
+  readonly recibidoDeAnterioresEur: number;
+  readonly recibidoDeAnterioresUsd: number;
+  readonly pendienteDeLoFacturadoEur: number;
+};
+
+export type CerradoCohortWeekly = {
+  readonly monthKey: string;
+  readonly weekCode: WeekCode;
+  readonly sortOrder: number;
+  readonly salesRows: number;
+  readonly facturadoEur: number;
+  readonly facturadoUsd: number;
+  readonly recolectadoDeLoFacturadoEur: number;
+  readonly recolectadoDeLoFacturadoUsd: number;
+  readonly recibidoDeAnterioresEur: number;
+  readonly recibidoDeAnterioresUsd: number;
+  readonly pendienteDeLoFacturadoEur: number;
+};
+
+export type FunnelCohortMonthly = {
+  readonly monthKey: string;
+  readonly funnel: FunnelType;
+  readonly dineroInvertidoEur: number;
+  readonly facturadoEur: number;
+  readonly facturadoUsd: number;
+  readonly recolectadoDeLoFacturadoEur: number;
+  readonly recolectadoDeLoFacturadoUsd: number;
+  readonly recolectadoMesesPosterioresEur: number;
+  readonly recibidoDeAnterioresEur: number;
+  readonly recibidoDeAnterioresUsd: number;
+  readonly roasFacturado: number | null;
+  readonly cashCollectedRoas: number | null;
+  readonly activeSalesCount: number;
+  readonly clicks: number;
+  readonly impressions: number;
+  readonly nexusOpportunitiesCount: number;
+};
+
+export type FunnelCohortWeekly = {
+  readonly monthKey: string;
+  readonly weekCode: WeekCode;
+  readonly sortOrder: number;
+  readonly funnel: FunnelType;
+  readonly dineroInvertidoEur: number;
+  readonly facturadoEur: number;
+  readonly facturadoUsd: number;
+  readonly recolectadoDeLoFacturadoEur: number;
+  readonly recolectadoDeLoFacturadoUsd: number;
+  readonly recibidoDeAnterioresEur: number;
+  readonly recibidoDeAnterioresUsd: number;
+  readonly roasFacturado: number | null;
+  readonly cashCollectedRoas: number | null;
+  readonly activeSalesCount: number;
+  readonly clicks: number;
+  readonly impressions: number;
+  readonly nexusOpportunitiesCount: number;
+};
+
+export type CerradoCohortView = {
+  readonly salesRows: number;
+  readonly facturadoEur: number;
+  readonly facturadoUsd: number;
+  readonly recolectadoDeLoFacturadoEur: number;
+  readonly recolectadoDeLoFacturadoUsd: number;
+  readonly recolectadoMesesPosterioresEur: number;
+  readonly recolectadoMesesPosterioresUsd: number | null;
+  readonly recibidoDeAnterioresEur: number;
+  readonly recibidoDeAnterioresUsd: number;
+  readonly pendienteDeLoFacturadoEur: number;
+};
+
+export type FunnelCohortView = {
+  readonly dineroInvertidoEur: number;
+  readonly facturadoEur: number;
+  readonly facturadoUsd: number;
+  readonly recolectadoDeLoFacturadoEur: number;
+  readonly recolectadoDeLoFacturadoUsd: number;
+  readonly recolectadoMesesPosterioresEur: number;
+  readonly recibidoDeAnterioresEur: number;
+  readonly recibidoDeAnterioresUsd: number;
+  readonly roasFacturado: number | null;
+  readonly cashCollectedRoas: number | null;
+  readonly activeSalesCount: number;
 };
 
 export type FunnelPerformanceRow = {
