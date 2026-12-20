@@ -21,6 +21,6 @@ npm run build
 
 ## Arquitectura
 
-Ver `docs/adr/0001-arquitectura-dashboard-evo.md`, `docs/adr/0002-cohort-accounting-and-kpi-order.md`, `docs/adr/0003-calls-cac-and-calendar-range.md`, `docs/adr/0004-closers-and-acquisition.md` y `docs/environment-manifest.md`.
+Ver `docs/adr/0001-arquitectura-dashboard-evo.md`, `docs/adr/0002-cohort-accounting-and-kpi-order.md`, `docs/adr/0003-calls-cac-and-calendar-range.md`, `docs/adr/0004-closers-and-acquisition.md`, `docs/adr/0005-control-de-entrega.md` y `docs/environment-manifest.md`.
 
 Las migraciones ya aplicadas en el proyecto live están en `supabase/migrations/`. El selector de divisa `EUR` / `USD` se guarda en `localStorage` (`evo.caja.currency`). El rango de fechas Lunes–Domingo se refleja en el hash (`inicio/fin/pestaña/subpestaña`).

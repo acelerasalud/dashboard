@@ -3,6 +3,7 @@ import { getSupabaseClient } from "../infrastructure/supabase/client";
 import { SupabaseAuthGateway, SupabaseDashboardUserRepository } from "../infrastructure/supabase/supabaseAuthGateway";
 import { SupabaseCajaVentasRepository } from "../infrastructure/supabase/supabaseCajaVentasRepository";
 import { SupabaseAdquisicionRepository } from "../infrastructure/supabase/supabaseAdquisicionRepository";
+import { SupabaseEntregaRepository } from "../infrastructure/supabase/supabaseEntregaRepository";
 import type { AppError } from "../application/caja-ventas/dtos";
 import { err, ok, type Result } from "../domain/shared/Result";
 
@@ -11,6 +12,7 @@ export type AppContainer = {
   readonly users: SupabaseDashboardUserRepository;
   readonly cajaVentas: SupabaseCajaVentasRepository;
   readonly adquisicion: SupabaseAdquisicionRepository;
+  readonly entrega: SupabaseEntregaRepository;
 };
 
 export function createContainer(): Result<AppContainer, AppError> {
@@ -24,5 +26,6 @@ export function createContainer(): Result<AppContainer, AppError> {
     users: new SupabaseDashboardUserRepository(client),
     cajaVentas: new SupabaseCajaVentasRepository(client),
     adquisicion: new SupabaseAdquisicionRepository(client),
+    entrega: new SupabaseEntregaRepository(client),
   });
 }
