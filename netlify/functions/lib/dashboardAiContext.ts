@@ -41,6 +41,10 @@ export type DashboardAiSnapshot = {
     readonly botCreations: QuerySlice;
     readonly fathomIdeas: QuerySlice;
   };
+  readonly conocimientos: {
+    readonly summary: QuerySlice;
+    readonly resources: QuerySlice;
+  };
   readonly clientDetails: readonly ClientDetailSlice[];
 };
 
@@ -165,6 +169,78 @@ export function compactOpenAlerts(data: unknown): Record<string, unknown>[] {
     );
 }
 
+const KNOWLEDGE_KEY_FIELDS = [
+  "title",
+  "category",
+  "subcategory",
+  "author_or_source",
+  "published_date",
+  "url",
+  "platform",
+  "tags",
+  "is_featured",
+] as const;
+
+function normalizeSearch(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
+}
+
+function questionTokens(question: string): readonly string[] {
+  return normalizeSearch(question)
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length >= 3);
+}
+
+function knowledgeHaystack(row: Record<string, unknown>): string {
+  const tags = Array.isArray(row.tags) ? row.tags.map((tag) => String(tag)).join(" ") : "";
+  return normalizeSearch(
+    [row.title, row.author_or_source, row.summary, row.subcategory, row.category, tags]
+      .map((value) => (typeof value === "string" ? value : ""))
+      .join(" "),
+  );
+}
+
+export function selectKnowledgeResourcesForAi(data: unknown, question: string): Record<string, unknown>[] {
+  const rows = asRows(data);
+  const tokens = questionTokens(question);
+  const selected = new Map<string, Record<string, unknown>>();
+
+  function remember(row: Record<string, unknown>) {
+    const key = typeof row.id === "string" ? row.id : `${String(row.title)}:${String(row.url)}`;
+    if (!selected.has(key)) {
+      selected.set(key, pickFields(row, KNOWLEDGE_KEY_FIELDS));
+    }
+  }
+
+  for (const row of rows) {
+    if (row.is_featured === true) remember(row);
+  }
+  for (const row of rows) {
+    if (row.category === "libro") remember(row);
+  }
+  if (tokens.length > 0) {
+    for (const row of rows) {
+      const haystack = knowledgeHaystack(row);
+      if (tokens.some((token) => haystack.includes(token))) {
+        remember(row);
+      }
+    }
+  }
+  const recentInformes = rows
+    .filter((row) => row.category === "informe")
+    .slice()
+    .sort((left, right) => String(right.published_date ?? "").localeCompare(String(left.published_date ?? "")))
+    .slice(0, 15);
+  for (const row of recentInformes) {
+    remember(row);
+  }
+
+  return [...selected.values()];
+}
+
 function formatSlice(slice: QuerySlice): string {
   if (!slice.ok) {
     return `FUENTE ${slice.source}: NO DISPONIBLE (${slice.error ?? "error desconocido"})`;
@@ -215,6 +291,10 @@ export function buildDashboardContextBlock(snapshot: DashboardAiSnapshot): strin
     formatSlice(snapshot.contenido.calendarSummary),
     formatSlice(snapshot.contenido.botCreations),
     formatSlice(snapshot.contenido.fathomIdeas),
+    "",
+    "## Conocimientos",
+    formatSlice(snapshot.conocimientos.summary),
+    formatSlice(snapshot.conocimientos.resources),
   ];
 
   if (snapshot.clientDetails.length > 0) {

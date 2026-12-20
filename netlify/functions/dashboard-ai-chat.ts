@@ -10,6 +10,7 @@ import {
 import {
   buildDashboardContextBlock,
   compactDeliveryClients,
+  selectKnowledgeResourcesForAi,
   sliceFromResult,
   type ClientDetailSlice,
   type DashboardAiSnapshot,
@@ -69,6 +70,8 @@ async function loadDashboardSnapshot(
     contentSummary,
     contentCreations,
     contentIdeas,
+    knowledgeSummary,
+    knowledgeResources,
   ] = await Promise.allSettled([
     supabase.from("v_cerrado_cohort_monthly").select("*").order("month_key"),
     supabase.from("v_funnel_cohort_monthly").select("*").order("month_key"),
@@ -83,6 +86,8 @@ async function loadDashboardSnapshot(
     supabase.from("v_content_calendar_summary").select("*").maybeSingle(),
     supabase.from("v_content_bot_creations").select("*").order("created_date", { ascending: false }).limit(15),
     supabase.from("v_content_fathom_ideas").select("*").limit(15),
+    supabase.from("v_knowledge_summary").select("*").maybeSingle(),
+    supabase.from("v_knowledge_resources").select("*"),
   ]);
 
   const clientsSlice = sliceFromResult("v_delivery_clients", deliveryClients);
@@ -149,6 +154,13 @@ async function loadDashboardSnapshot(
       calendarSummary: sliceFromResult("v_content_calendar_summary", contentSummary),
       botCreations: sliceFromResult("v_content_bot_creations", contentCreations),
       fathomIdeas: sliceFromResult("v_content_fathom_ideas", contentIdeas),
+    },
+    conocimientos: {
+      summary: sliceFromResult("v_knowledge_summary", knowledgeSummary),
+      resources: (() => {
+        const slice = sliceFromResult("v_knowledge_resources", knowledgeResources);
+        return slice.ok ? { ...slice, data: selectKnowledgeResourcesForAi(slice.data, question) } : slice;
+      })(),
     },
     clientDetails,
   };

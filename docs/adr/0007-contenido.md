@@ -48,4 +48,4 @@ El ranking ordena por `saves + shares` descendente, igual que la vista. Guardado
 
 - El hash sigue el formato `inicio/fin/pestaña/subpestaña`, ahora con `contenido` y `calendario|ganadores|creaciones|ideas`.
 - Las reglas de previsión, ranking, filtros y transiciones viven en `src/domain/contenido`.
-- Conocimientos permanece como “Próximamente · siguiente fase”.
+- Conocimientos se implementa en la fase siguiente (`docs/adr/0008-conocimientos.md`).

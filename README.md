@@ -21,9 +21,9 @@ npm run build
 
 ## Arquitectura
 
-Ver `docs/adr/0001-arquitectura-dashboard-evo.md`, `docs/adr/0002-cohort-accounting-and-kpi-order.md`, `docs/adr/0003-calls-cac-and-calendar-range.md`, `docs/adr/0004-closers-and-acquisition.md`, `docs/adr/0005-control-de-entrega.md`, `docs/adr/0006-mini-chat-ia-claude.md`, `docs/adr/0007-contenido.md` y `docs/environment-manifest.md`.
+Ver `docs/adr/0001-arquitectura-dashboard-evo.md`, `docs/adr/0002-cohort-accounting-and-kpi-order.md`, `docs/adr/0003-calls-cac-and-calendar-range.md`, `docs/adr/0004-closers-and-acquisition.md`, `docs/adr/0005-control-de-entrega.md`, `docs/adr/0006-mini-chat-ia-claude.md`, `docs/adr/0007-contenido.md`, `docs/adr/0008-conocimientos.md` y `docs/environment-manifest.md`.
 
-La pestaña Contenido lee el calendario de Notion, la previsión de grabación, el ranking de Instagram, las creaciones de `@CONTENIDO` y las ideas de Fathom.
+La pestaña Contenido lee el calendario de Notion, la previsión de grabación, el ranking de Instagram, las creaciones de `@CONTENIDO` y las ideas de Fathom. La pestaña Conocimientos lista los libros e informes activos de `v_knowledge_resources`.
 
 El mini chat flotante `IA · Claude` consulta `POST /api/dashboard-ai-chat`. Esa Netlify Function lee Supabase con el JWT del usuario (RLS) y llama a Claude solo en runtime, a través de Netlify AI Gateway o de `ANTHROPIC_API_KEY`.
 

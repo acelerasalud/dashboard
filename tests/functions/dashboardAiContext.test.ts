@@ -3,6 +3,7 @@ import {
   buildDashboardContextBlock,
   compactDeliveryClients,
   compactOpenAlerts,
+  selectKnowledgeResourcesForAi,
   summarizeCallFollowups,
   summarizeZerochats,
   type DashboardAiSnapshot,
@@ -84,6 +85,26 @@ const snapshot: DashboardAiSnapshot = {
       data: [{ idea_title: "Subiste 3 vídeos", suggested_format: "reel", status: "nueva" }],
     },
   },
+  conocimientos: {
+    summary: {
+      source: "v_knowledge_summary",
+      ok: true,
+      data: { total_resources: 82, total_libros: 7, total_informes: 75, latest_published_date: "2026-12-20" },
+    },
+    resources: {
+      source: "v_knowledge_resources",
+      ok: true,
+      data: [
+        {
+          title: "Buy Back Your Time — Dan Martell",
+          category: "libro",
+          published_date: "2026-12-07",
+          url: "https://app.notion.com/p/42f7ee11bf5c815b92dcc9bd8593477d",
+          is_featured: true,
+        },
+      ],
+    },
+  },
   clientDetails: [
     {
       clientId: "c1",
@@ -133,7 +154,50 @@ describe("dashboard AI context", () => {
     expect(block).toContain("2026-12-30");
     expect(block).toContain("CON-73");
     expect(block).toContain("Subiste 3 vídeos");
+    expect(block).toContain("v_knowledge_summary");
+    expect(block).toContain("Buy Back Your Time — Dan Martell");
+    expect(block).toContain("https://app.notion.com/p/42f7ee11bf5c815b92dcc9bd8593477d");
     expect(block).not.toContain("slack_channel_id");
+  });
+
+  it("selecciona destacados, libros e informes que coinciden con la pregunta", () => {
+    const selected = selectKnowledgeResourcesForAi(
+      [
+        {
+          id: "1",
+          title: "Buy Back Your Time — Dan Martell",
+          category: "libro",
+          url: "https://app.notion.com/p/libro",
+          published_date: "2026-12-07",
+          is_featured: true,
+        },
+        {
+          id: "2",
+          title: "INFORME de cartera y mentoras · 14–20 dic 2026",
+          category: "informe",
+          subcategory: "informe_semanal",
+          url: "https://cursor.com/canvas/store/semanal",
+          published_date: "2026-12-20",
+          is_featured: false,
+          tags: ["informe_semanal"],
+        },
+        {
+          id: "3",
+          title: "Informe: Administración · 16 dic",
+          category: "informe",
+          url: "https://cursor.com/canvas/store/admin",
+          published_date: "2026-12-16",
+          is_featured: false,
+        },
+      ],
+      "pásame el informe semanal de cartera",
+    );
+    expect(selected.map((row) => row.title)).toEqual([
+      "Buy Back Your Time — Dan Martell",
+      "INFORME de cartera y mentoras · 14–20 dic 2026",
+      "Informe: Administración · 16 dic",
+    ]);
+    expect(selected[1]?.url).toBe("https://cursor.com/canvas/store/semanal");
   });
 
   it("deja constancia cuando una fuente no está disponible", () => {

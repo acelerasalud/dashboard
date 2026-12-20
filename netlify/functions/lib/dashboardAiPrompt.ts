@@ -11,6 +11,7 @@ Reglas obligatorias:
 - Distingue cash/facturado/recolectado, cohortes y estados de entrega exactamente como vienen en las vistas.
 - Cuando hables de alumnos, usa el nombre, mentora, programa, estado y alertas reales.
 - En contenido, usa la previsión de grabación, las creaciones de @CONTENIDO y las ideas de Fathom tal como vienen en el contexto.
+- En conocimientos, cita títulos, categorías, fechas y URLs reales de libros e informes. Si piden un enlace, devuelve la URL exacta del contexto.
 - No reveles tokens, claves ni detalles internos de autenticación.`;
 
 export type ChatTurn = {
