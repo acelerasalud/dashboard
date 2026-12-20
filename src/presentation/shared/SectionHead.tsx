@@ -6,13 +6,14 @@ type Props = {
   eyebrow: string;
   title: ReactNode;
   meta: string;
+  area?: string;
 };
 
-export function SectionHead({ section, number, eyebrow, title, meta }: Props) {
+export function SectionHead({ section, number, eyebrow, title, meta, area = "Comercial" }: Props) {
   return (
     <>
       <div className="sechead">
-        <span>EVO · Comercial · {section}</span>
+        <span>EVO · {area} · {section}</span>
         <span className="n">{number}</span>
       </div>
       <span className="eyebrow">{eyebrow}</span>
