@@ -3,6 +3,8 @@ import { resolveAccess } from "../application/auth/resolveAccess";
 import type { AccessState } from "../application/auth/ports";
 import { listReportingMonths, loadCajaVentasRange } from "../application/caja-ventas/loadCajaVentas";
 import type { CajaVentasSnapshot } from "../application/caja-ventas/dtos";
+import { loadAdquisicion } from "../application/adquisicion/loadAdquisicion";
+import type { AdquisicionSnapshot } from "../application/adquisicion/dtos";
 import type { AppContainer } from "../composition/container";
 import { resolveFxEurUsd, type Currency } from "../domain/caja-ventas/currency";
 import {
@@ -12,27 +14,44 @@ import {
   todayIsoUtc,
   type DateRange,
 } from "../domain/caja-ventas/dateRange";
-import type { ReportingMonth, SubtabCode } from "../domain/caja-ventas/entities";
+import {
+  CAJA_SUBTAB_CODES,
+  type CajaSubtabCode,
+  type ReportingMonth,
+} from "../domain/caja-ventas/entities";
+import { ADQUISICION_SUBTABS, type AdquisicionSubtab } from "../domain/adquisicion/entities";
 import { readStoredCurrency, storeCurrency } from "../presentation/caja-ventas/currencyStorage";
 import { pickLatestMonthKey } from "../domain/caja-ventas/rules";
 import { AccessPending } from "../presentation/auth/AccessPending";
 import { LoginPage } from "../presentation/auth/LoginPage";
 import { CAJA_SUBTABS, CajaVentasPage } from "../presentation/caja-ventas/CajaVentasPage";
+import { ADQUISICION_SUBTAB_ITEMS, AdquisicionPage } from "../presentation/adquisicion/AdquisicionPage";
 import { ComingSoonPage } from "../presentation/coming-soon/ComingSoonPage";
 import { EvoShell, MAIN_TABS, type MainTabId } from "../presentation/layout/EvoShell";
 
 type Props = { container: AppContainer };
 
-const SUBTAB_IDS = CAJA_SUBTABS.map((tab) => tab.id);
+function isCajaSubtab(value: string | undefined): value is CajaSubtabCode {
+  return Boolean(value && (CAJA_SUBTAB_CODES as readonly string[]).includes(value));
+}
 
-function readHash(): { start?: string; end?: string; main?: MainTabId; sub?: SubtabCode } {
+function isAdquisicionSubtab(value: string | undefined): value is AdquisicionSubtab {
+  return Boolean(value && (ADQUISICION_SUBTABS as readonly string[]).includes(value));
+}
+
+function readHash(): {
+  start?: string;
+  end?: string;
+  main?: MainTabId;
+  sub?: string;
+} {
   const raw = decodeURIComponent(window.location.hash.replace(/^#/, ""));
   const [start, end, main, sub] = raw.split("/");
   return {
     start: start || undefined,
     end: end || undefined,
     main: MAIN_TABS.some((tab) => tab.id === main) ? (main as MainTabId) : undefined,
-    sub: SUBTAB_IDS.includes(sub as SubtabCode) ? (sub as SubtabCode) : undefined,
+    sub: sub || undefined,
   };
 }
 
@@ -43,8 +62,10 @@ export function App({ container }: Props) {
   const [range, setRange] = useState<DateRange>(() => defaultDateRange(todayIsoUtc()));
   const [currency, setCurrency] = useState<Currency>(() => readStoredCurrency());
   const [mainTab, setMainTab] = useState<MainTabId>("caja");
-  const [subtab, setSubtab] = useState<SubtabCode>("cerrado");
+  const [cajaSubtab, setCajaSubtab] = useState<CajaSubtabCode>("cerrado");
+  const [adquisicionSubtab, setAdquisicionSubtab] = useState<AdquisicionSubtab>("zerochats");
   const [snapshot, setSnapshot] = useState<CajaVentasSnapshot | null>(null);
+  const [adquisicion, setAdquisicion] = useState<AdquisicionSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -73,7 +94,8 @@ export function App({ container }: Props) {
     }
     const hash = readHash();
     if (hash.main) setMainTab(hash.main);
-    if (hash.sub) setSubtab(hash.sub);
+    if (isCajaSubtab(hash.sub)) setCajaSubtab(hash.sub);
+    if (isAdquisicionSubtab(hash.sub)) setAdquisicionSubtab(hash.sub);
     void (async () => {
       setLoading(true);
       const listed = await listReportingMonths(container.cajaVentas);
@@ -114,9 +136,29 @@ export function App({ container }: Props) {
   }, [access, container, mainTab, range, ready]);
 
   useEffect(() => {
+    if (access?.status !== "authorized" || !ready || mainTab !== "adquisicion") {
+      return;
+    }
+    void (async () => {
+      setLoading(true);
+      setDataError(null);
+      const loaded = await loadAdquisicion(container.adquisicion);
+      if (!loaded.ok) {
+        setDataError(loaded.error.message);
+        setAdquisicion(null);
+      } else {
+        setAdquisicion(loaded.value);
+      }
+      setLoading(false);
+    })();
+  }, [access, container, mainTab, ready]);
+
+  const hashSubtab = mainTab === "adquisicion" ? adquisicionSubtab : cajaSubtab;
+
+  useEffect(() => {
     if (!ready) return;
-    window.location.hash = `${range.start}/${range.end}/${mainTab}/${subtab}`;
-  }, [range, mainTab, subtab, ready]);
+    window.location.hash = `${range.start}/${range.end}/${mainTab}/${hashSubtab}`;
+  }, [range, mainTab, hashSubtab, ready]);
 
   const month = useMemo(
     () => snapshot?.month ?? months.find((item) => item.monthKey === range.end.slice(0, 7)) ?? null,
@@ -136,6 +178,7 @@ export function App({ container }: Props) {
   async function signOut() {
     await container.auth.signOut();
     setSnapshot(null);
+    setAdquisicion(null);
     await refreshAccess();
   }
 
@@ -154,6 +197,9 @@ export function App({ container }: Props) {
     return <AccessPending email={access.session.email} onSignOut={() => void signOut()} />;
   }
 
+  const showCaja = mainTab === "caja";
+  const showAdquisicion = mainTab === "adquisicion";
+
   return (
     <EvoShell
       user={access.user}
@@ -163,10 +209,23 @@ export function App({ container }: Props) {
       currency={currency}
       mainTab={mainTab}
       subtabs={
-        mainTab === "caja" ? (
+        showCaja ? (
           <nav className="subtabs">
             {CAJA_SUBTABS.map((tab) => (
-              <button key={tab.id} className={`subtab ${subtab === tab.id ? "on" : ""}`} type="button" onClick={() => setSubtab(tab.id)}>
+              <button key={tab.id} className={`subtab ${cajaSubtab === tab.id ? "on" : ""}`} type="button" onClick={() => setCajaSubtab(tab.id)}>
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+        ) : showAdquisicion ? (
+          <nav className="subtabs">
+            {ADQUISICION_SUBTAB_ITEMS.map((tab) => (
+              <button
+                key={tab.id}
+                className={`subtab ${adquisicionSubtab === tab.id ? "on" : ""}`}
+                type="button"
+                onClick={() => setAdquisicionSubtab(tab.id)}
+              >
                 {tab.label}
               </button>
             ))}
@@ -178,16 +237,33 @@ export function App({ container }: Props) {
       onMainTabChange={setMainTab}
       onSignOut={() => void signOut()}
     >
-      {mainTab !== "caja" ? (
-        <ComingSoonPage title={MAIN_TABS.find((tab) => tab.id === mainTab)?.label ?? "Próximamente"} />
-      ) : loading ? (
-        <div className="state-card"><h1>Cargando caja y ventas…</h1></div>
-      ) : dataError ? (
-        <div className="state-card"><h1>No se pudieron cargar los datos</h1><p>{dataError}</p></div>
-      ) : snapshot ? (
-        <CajaVentasPage snapshot={snapshot} subtab={subtab} money={money} />
+      {showCaja ? (
+        loading ? (
+          <div className="state-card"><h1>Cargando caja y ventas…</h1></div>
+        ) : dataError ? (
+          <div className="state-card"><h1>No se pudieron cargar los datos</h1><p>{dataError}</p></div>
+        ) : snapshot ? (
+          <CajaVentasPage snapshot={snapshot} subtab={cajaSubtab} money={money} />
+        ) : (
+          <div className="state-card"><h1>Sin datos</h1></div>
+        )
+      ) : showAdquisicion ? (
+        loading ? (
+          <div className="state-card"><h1>Cargando adquisición…</h1></div>
+        ) : dataError ? (
+          <div className="state-card"><h1>No se pudieron cargar los datos</h1><p>{dataError}</p></div>
+        ) : adquisicion ? (
+          <AdquisicionPage
+            snapshot={adquisicion}
+            subtab={adquisicionSubtab}
+            repository={container.adquisicion}
+            onSnapshotChange={setAdquisicion}
+          />
+        ) : (
+          <div className="state-card"><h1>Sin datos</h1></div>
+        )
       ) : (
-        <div className="state-card"><h1>Sin datos</h1></div>
+        <ComingSoonPage title={MAIN_TABS.find((tab) => tab.id === mainTab)?.label ?? "Próximamente"} />
       )}
     </EvoShell>
   );

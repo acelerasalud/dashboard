@@ -33,6 +33,9 @@ export const SUBTABS = [
 ] as const;
 export type SubtabCode = (typeof SUBTABS)[number];
 
+export const CAJA_SUBTAB_CODES = [...SUBTABS, "closers"] as const;
+export type CajaSubtabCode = (typeof CAJA_SUBTAB_CODES)[number];
+
 export const DASHBOARD_ROLES = ["ceo", "direccion"] as const;
 export type DashboardRole = (typeof DASHBOARD_ROLES)[number];
 

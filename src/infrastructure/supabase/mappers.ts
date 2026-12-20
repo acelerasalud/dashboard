@@ -37,6 +37,15 @@ import {
   type SubtabCode,
   type WeekCode,
 } from "../../domain/caja-ventas/entities";
+import {
+  CLOSER_FUNNELS,
+  MAIN_CLOSER_CODES,
+  closerDisplayName,
+  computeCloseRatePct,
+  type CloserFunnel,
+  type CloserPerformanceRow,
+  type MainCloserCode,
+} from "../../domain/caja-ventas/closersPerformance";
 import { err, ok, type Result } from "../../domain/shared/Result";
 
 export type MappingError = {
@@ -1077,6 +1086,35 @@ export function mapAdSpendDaily(input: unknown): Result<AdSpendDaily, MappingErr
     spendEur: (spend as { value: number }).value,
     clicks: (clicks as { value: number }).value,
     impressions: (impressions as { value: number }).value,
+  });
+}
+
+export function mapCloserPerformance(input: unknown): Result<CloserPerformanceRow, MappingError> {
+  const row = requireRow(input, "get_closers_performance_range");
+  if (!row.ok) return row;
+  const closerCode = asEnum(row.value.closer_code, MAIN_CLOSER_CODES, "closer_code");
+  const closerName = asString(row.value.closer_name, "closer_name");
+  const funnel = asEnum(row.value.funnel, CLOSER_FUNNELS, "funnel");
+  const llamadas = asNumber(row.value.llamadas_count, "llamadas_count");
+  const cierres = asNumber(row.value.cierres_count, "cierres_count");
+  const closeRate = asNumberOrNull(row.value.close_rate_pct, "close_rate_pct");
+  const facturado = asNumber(row.value.facturado_eur, "facturado_eur");
+  const recolectado = asNumber(row.value.recolectado_de_lo_facturado_eur, "recolectado_de_lo_facturado_eur");
+  for (const result of [closerCode, closerName, funnel, llamadas, cierres, closeRate, facturado, recolectado]) {
+    if (!result.ok) return result;
+  }
+  const code = (closerCode as { value: MainCloserCode }).value;
+  const llamadasCount = (llamadas as { value: number }).value;
+  const cierresCount = (cierres as { value: number }).value;
+  return ok({
+    closerCode: code,
+    closerName: closerDisplayName(code, (closerName as { value: string }).value),
+    funnel: (funnel as { value: CloserFunnel }).value,
+    llamadasCount,
+    cierresCount,
+    closeRatePct: computeCloseRatePct(llamadasCount, cierresCount),
+    facturadoEur: (facturado as { value: number }).value,
+    recolectadoDeLoFacturadoEur: (recolectado as { value: number }).value,
   });
 }
 

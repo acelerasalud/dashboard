@@ -24,6 +24,7 @@ import type {
   ReportingMonth,
   ReportingWeek,
 } from "../../domain/caja-ventas/entities";
+import type { CloserPerformanceRow } from "../../domain/caja-ventas/closersPerformance";
 import type { DateRange } from "../../domain/caja-ventas/dateRange";
 
 export type CajaVentasSnapshot = {
@@ -53,6 +54,7 @@ export type CajaVentasSnapshot = {
   readonly pendingBalances: readonly PendingBalance[];
   readonly projections: readonly BalanceProjection[];
   readonly notes: readonly PeriodNote[];
+  readonly closersPerformance: readonly CloserPerformanceRow[];
 };
 
 export type AppError = {
