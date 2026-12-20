@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import type { Currency } from "../../domain/caja-ventas/currency";
-import type { DashboardUser, ReportingMonth, ReportingWeek, WeekFilter } from "../../domain/caja-ventas/entities";
+import type { DateRange } from "../../domain/caja-ventas/dateRange";
+import type { DashboardUser, ReportingMonth } from "../../domain/caja-ventas/entities";
 import { CurrencyToggle } from "../shared/CurrencyToggle";
+import { DateRangePicker } from "../shared/DateRangePicker";
 import { Logo } from "../shared/Logo";
 
 export const MAIN_TABS = [
@@ -16,15 +18,13 @@ export type MainTabId = (typeof MAIN_TABS)[number]["id"];
 
 type Props = {
   user: DashboardUser;
-  months: readonly ReportingMonth[];
   month: ReportingMonth | null;
-  weeks: readonly ReportingWeek[];
-  week: WeekFilter;
+  range: DateRange;
+  rangeLabel: string;
   currency: Currency;
   mainTab: MainTabId;
   subtabs?: ReactNode;
-  onMonthChange: (monthKey: string) => void;
-  onWeekChange: (week: WeekFilter) => void;
+  onRangeChange: (range: DateRange) => void;
   onCurrencyChange: (currency: Currency) => void;
   onMainTabChange: (tab: MainTabId) => void;
   onSignOut: () => void;
@@ -33,27 +33,18 @@ type Props = {
 
 export function EvoShell({
   user,
-  months,
   month,
-  weeks,
-  week,
+  range,
+  rangeLabel,
   currency,
   mainTab,
   subtabs,
-  onMonthChange,
-  onWeekChange,
+  onRangeChange,
   onCurrencyChange,
   onMainTabChange,
   onSignOut,
   children,
 }: Props) {
-  const weekButtons: { id: WeekFilter; label: string }[] = [
-    { id: "all", label: month?.allLabel ?? "Todo el mes" },
-    ...weeks
-      .filter((item) => item.weekCode !== "S5")
-      .map((item) => ({ id: item.weekCode as WeekFilter, label: item.weekCode === "SF" ? "SF" : item.label })),
-  ];
-
   return (
     <div className="wrap">
       <div className="micro">
@@ -67,15 +58,11 @@ export function EvoShell({
             <div className="tagline">
               Acelera · Escala · Lidera · <strong>Dashboard de dirección</strong>
               <br />
-              <span>{month ? `${month.label} · ${month.cutoffLabel ?? ""}` : "Cargando mes"}</span>
+              <span>{rangeLabel}{month?.cutoffLabel ? ` · ${month.cutoffLabel}` : ""}</span>
             </div>
           </div>
           <div className="ctrls">
-            <select className="sel" aria-label="Mes" value={month?.monthKey ?? ""} onChange={(event) => onMonthChange(event.target.value)}>
-              {months.map((item) => (
-                <option key={item.monthKey} value={item.monthKey}>{item.label}</option>
-              ))}
-            </select>
+            <DateRangePicker range={range} onChange={onRangeChange} />
             <CurrencyToggle currency={currency} onChange={onCurrencyChange} />
             <div className="userchip">
               <div>
@@ -86,15 +73,6 @@ export function EvoShell({
             </div>
           </div>
         </div>
-        {mainTab === "caja" ? (
-          <div className="weeks">
-            {weekButtons.map((item) => (
-              <button key={item.id} className={`wk ${week === item.id ? "on" : ""}`} type="button" onClick={() => onWeekChange(item.id)}>
-                {item.label}
-              </button>
-            ))}
-          </div>
-        ) : null}
         <nav className="tabs">
           {MAIN_TABS.map((tab) => (
             <button key={tab.id} className={`tab ${mainTab === tab.id ? "on" : ""}`} type="button" onClick={() => onMainTabChange(tab.id)}>

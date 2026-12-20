@@ -1,20 +1,34 @@
 import type { CajaVentasRepository } from "../../application/caja-ventas/ports";
 import type { AppError, CajaVentasSnapshot } from "../../application/caja-ventas/dtos";
 import type { ReportingMonth } from "../../domain/caja-ventas/entities";
+import {
+  formatMonthTitle,
+  formatRangeLabel,
+  fullMonthRange,
+  isDateInRange,
+  monthKeysOverlapping,
+  type DateRange,
+} from "../../domain/caja-ventas/dateRange";
+import { FALLBACK_FX_EUR_USD } from "../../domain/caja-ventas/currency";
 import { err, ok, type Result } from "../../domain/shared/Result";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fromMapping, fromPostgrest } from "./errors";
 import {
+  firstRpcRow,
+  mapAdSpendDaily,
   mapBackendRenewal,
   mapBalanceSummary,
   mapBalanceWeekly,
   mapCashAtrasado,
   mapCerradoCohortMonthly,
+  mapCerradoCohortRange,
   mapCerradoCohortWeekly,
   mapCerradoKpi,
   mapCerradoRow,
   mapCloser,
+  mapFunnelCallsWeekly,
   mapFunnelCohortMonthly,
+  mapFunnelCohortRange,
   mapFunnelCohortWeekly,
   mapFunnelMix,
   mapFunnelOperation,
@@ -27,6 +41,39 @@ import {
   mapReportingMonth,
   mapReportingWeek,
 } from "./mappers";
+
+function fallbackMonth(monthKey: string): ReportingMonth {
+  const year = Number(monthKey.slice(0, 4));
+  const month = Number(monthKey.slice(5, 7));
+  const label = formatMonthTitle(year, month);
+  return {
+    monthKey,
+    label,
+    shortLabel: monthKey.slice(5, 7),
+    allLabel: label,
+    cutoffLabel: null,
+    goalUsd: 100000,
+    weeklyGoalUsd: 25000,
+    fxEurUsd: FALLBACK_FX_EUR_USD,
+    daysRemaining: 0,
+    excelFileId: "",
+    excelTabName: null,
+    verificationSummary: null,
+    limitationSummary: null,
+  };
+}
+
+function saleBelongsToRange(
+  saleDate: string | null,
+  monthKey: string,
+  range: DateRange,
+  monthKeys: readonly string[],
+): boolean {
+  if (saleDate) {
+    return isDateInRange(saleDate, range);
+  }
+  return monthKeys.includes(monthKey);
+}
 
 export class SupabaseCajaVentasRepository implements CajaVentasRepository {
   private readonly client: SupabaseClient;
@@ -48,6 +95,21 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
   }
 
   async loadMonth(monthKey: string): Promise<Result<CajaVentasSnapshot, AppError>> {
+    if (!/^\d{4}-\d{2}$/.test(monthKey)) {
+      return err({ code: "mapping", message: `Clave de mes inválida: ${monthKey}` });
+    }
+    const year = Number(monthKey.slice(0, 4));
+    const month = Number(monthKey.slice(5, 7));
+    return this.loadRange(fullMonthRange(year, month));
+  }
+
+  async loadRange(range: DateRange): Promise<Result<CajaVentasSnapshot, AppError>> {
+    const monthKeys = monthKeysOverlapping(range);
+    if (monthKeys.length === 0) {
+      return err({ code: "mapping", message: `Rango de fechas inválido: ${range.start} – ${range.end}` });
+    }
+    const primaryMonthKey = range.end.slice(0, 7);
+
     const [
       months,
       weeks,
@@ -69,27 +131,35 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       pendingBalances,
       projections,
       notes,
+      adSpend,
+      cerradoRange,
+      funnelRange,
+      funnelCallsWeekly,
     ] = await Promise.all([
-      this.client.from("reporting_months").select("*").eq("month_key", monthKey).maybeSingle(),
-      this.client.from("reporting_weeks").select("*").eq("month_key", monthKey).order("sort_order"),
+      this.client.from("reporting_months").select("*").in("month_key", monthKeys).order("month_key"),
+      this.client.from("reporting_weeks").select("*").in("month_key", monthKeys).order("sort_order"),
       this.client.from("closers").select("code, display_name"),
-      this.client.from("v_cerrado_kpis").select("*").eq("month_key", monthKey),
-      this.client.from("v_cerrado_sales_cohort").select("*").eq("month_key", monthKey),
-      this.client.from("v_cerrado_cohort_monthly").select("*").eq("month_key", monthKey).maybeSingle(),
-      this.client.from("v_cerrado_cohort_weekly").select("*").eq("month_key", monthKey).order("sort_order"),
-      this.client.from("v_funnel_cohort_monthly").select("*").eq("month_key", monthKey),
-      this.client.from("v_funnel_cohort_weekly").select("*").eq("month_key", monthKey).order("sort_order"),
-      this.client.from("v_funnel_performance").select("*").eq("month_key", monthKey),
-      this.client.from("funnel_operations").select("*").eq("month_key", monthKey),
-      this.client.from("meta_ads_weekly_metrics").select("*").eq("month_key", monthKey),
-      this.client.from("backend_renewals_watch").select("*").eq("month_key", monthKey),
-      this.client.from("v_cash_atrasado_detail").select("*").eq("month_key", monthKey),
-      this.client.from("v_balance_100k_summary").select("*").eq("month_key", monthKey).maybeSingle(),
-      this.client.from("v_balance_100k_weekly").select("*").eq("month_key", monthKey).order("sort_order"),
-      this.client.from("v_funnel_mix_monthly").select("*").eq("month_key", monthKey),
-      this.client.from("pending_balances").select("*").eq("month_key", monthKey),
-      this.client.from("balance_100k_projections").select("*").eq("month_key", monthKey),
-      this.client.from("period_notes").select("*").eq("month_key", monthKey).order("sort_order"),
+      this.client.from("v_cerrado_kpis").select("*").in("month_key", monthKeys),
+      this.client.from("v_cerrado_sales_cohort").select("*").in("month_key", monthKeys),
+      this.client.from("v_cerrado_cohort_monthly").select("*").eq("month_key", primaryMonthKey).maybeSingle(),
+      this.client.from("v_cerrado_cohort_weekly").select("*").in("month_key", monthKeys).order("sort_order"),
+      this.client.from("v_funnel_cohort_monthly").select("*").in("month_key", monthKeys),
+      this.client.from("v_funnel_cohort_weekly").select("*").in("month_key", monthKeys).order("sort_order"),
+      this.client.from("v_funnel_performance").select("*").in("month_key", monthKeys),
+      this.client.from("funnel_operations").select("*").in("month_key", monthKeys),
+      this.client.from("meta_ads_weekly_metrics").select("*").in("month_key", monthKeys),
+      this.client.from("backend_renewals_watch").select("*").in("month_key", monthKeys),
+      this.client.from("v_cash_atrasado_detail").select("*").gte("payment_date", range.start).lte("payment_date", range.end),
+      this.client.from("v_balance_100k_summary").select("*").eq("month_key", primaryMonthKey).maybeSingle(),
+      this.client.from("v_balance_100k_weekly").select("*").in("month_key", monthKeys).order("sort_order"),
+      this.client.from("v_funnel_mix_monthly").select("*").in("month_key", monthKeys),
+      this.client.from("pending_balances").select("*").in("month_key", monthKeys),
+      this.client.from("balance_100k_projections").select("*").in("month_key", monthKeys),
+      this.client.from("period_notes").select("*").in("month_key", monthKeys).order("sort_order"),
+      this.client.from("ad_spend_daily").select("*").gte("spend_date", range.start).lte("spend_date", range.end),
+      this.client.rpc("get_cerrado_cohort_range", { p_start: range.start, p_end: range.end }),
+      this.client.rpc("get_funnel_cohort_range", { p_start: range.start, p_end: range.end }),
+      this.client.rpc("get_funnel_calls_weekly", { p_start: range.start, p_end: range.end }),
     ]);
 
     const firstError = [
@@ -113,16 +183,21 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       pendingBalances,
       projections,
       notes,
+      adSpend,
+      cerradoRange,
+      funnelRange,
+      funnelCallsWeekly,
     ].find((result) => result.error);
     if (firstError?.error) {
       return err(fromPostgrest(firstError.error.message, firstError.error.code));
     }
-    if (!months.data) {
-      return err({ code: "not_found", message: `No existe el mes ${monthKey}.` });
-    }
 
-    const month = mapReportingMonth(months.data);
-    if (!month.ok) return err(fromMapping(month.error));
+    const mappedMonths = mapMany(months.data ?? [], mapReportingMonth, "reporting_months");
+    if (!mappedMonths.ok) return err(fromMapping(mappedMonths.error));
+    const month =
+      mappedMonths.value.find((item) => item.monthKey === primaryMonthKey) ??
+      mappedMonths.value.at(-1) ??
+      fallbackMonth(primaryMonthKey);
 
     const mappedWeeks = mapMany(weeks.data ?? [], mapReportingWeek, "reporting_weeks");
     const mappedClosers = mapMany(closers.data ?? [], mapCloser, "closers");
@@ -141,6 +216,9 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
     const mappedPending = mapMany(pendingBalances.data ?? [], mapPendingBalance, "pending_balances");
     const mappedProj = mapMany(projections.data ?? [], mapProjection, "balance_100k_projections");
     const mappedNotes = mapMany(notes.data ?? [], mapPeriodNote, "period_notes");
+    const mappedSpend = mapMany(adSpend.data ?? [], mapAdSpendDaily, "ad_spend_daily");
+    const mappedFunnelRange = mapMany(funnelRange.data ?? [], mapFunnelCohortRange, "get_funnel_cohort_range");
+    const mappedCallsWeekly = mapMany(funnelCallsWeekly.data ?? [], mapFunnelCallsWeekly, "get_funnel_calls_weekly");
 
     for (const mapped of [
       mappedWeeks,
@@ -160,6 +238,9 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       mappedPending,
       mappedProj,
       mappedNotes,
+      mappedSpend,
+      mappedFunnelRange,
+      mappedCallsWeekly,
     ]) {
       if (!mapped.ok) {
         return err(fromMapping(mapped.error));
@@ -175,6 +256,16 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       monthlyCohort = mappedMonthly.value;
     }
 
+    let rangeCohort = null;
+    const cerradoRangeRow = firstRpcRow(cerradoRange.data);
+    if (cerradoRangeRow) {
+      const mappedRange = mapCerradoCohortRange(cerradoRangeRow);
+      if (!mappedRange.ok) {
+        return err(fromMapping(mappedRange.error));
+      }
+      rangeCohort = mappedRange.value;
+    }
+
     let summary = null;
     if (balanceSummary.data) {
       const mappedSummary = mapBalanceSummary(balanceSummary.data);
@@ -184,18 +275,31 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       summary = mappedSummary.value;
     }
 
+    const cerradoFiltered = (mappedCerrado.ok ? mappedCerrado.value : []).filter((row) =>
+      saleBelongsToRange(row.saleDate, row.monthKey, range, monthKeys),
+    );
+    const operationsFiltered = (mappedOps.ok ? mappedOps.value : []).filter((row) =>
+      saleBelongsToRange(row.operationDate, row.monthKey, range, monthKeys),
+    );
+
     return ok({
-      month: month.value,
+      range,
+      rangeLabel: formatRangeLabel(range),
+      month,
       weeks: mappedWeeks.ok ? mappedWeeks.value : [],
       closers: mappedClosers.ok ? mappedClosers.value : [],
       cerradoKpis: mappedKpis.ok ? mappedKpis.value : [],
-      cerradoRows: mappedCerrado.ok ? mappedCerrado.value : [],
+      cerradoRows: cerradoFiltered,
       cerradoCohortMonthly: monthlyCohort,
       cerradoCohortWeekly: mappedCerradoWeekly.ok ? mappedCerradoWeekly.value : [],
+      cerradoRange: rangeCohort,
       funnelCohortMonthly: mappedFunnelMonthly.ok ? mappedFunnelMonthly.value : [],
       funnelCohortWeekly: mappedFunnelWeekly.ok ? mappedFunnelWeekly.value : [],
+      funnelRange: mappedFunnelRange.ok ? mappedFunnelRange.value : [],
+      funnelCallsWeekly: mappedCallsWeekly.ok ? mappedCallsWeekly.value : [],
+      adSpendDaily: mappedSpend.ok ? mappedSpend.value : [],
       funnelPerformance: mappedPerf.ok ? mappedPerf.value : [],
-      funnelOperations: mappedOps.ok ? mappedOps.value : [],
+      funnelOperations: operationsFiltered,
       metaAds: mappedAds.ok ? mappedAds.value : [],
       backendRenewals: mappedRenewals.ok ? mappedRenewals.value : [],
       cashAtrasado: mappedDelayed.ok ? mappedDelayed.value : [],

@@ -1,3 +1,4 @@
+import { isValidDateRange, type DateRange } from "../../domain/caja-ventas/dateRange";
 import { pickLatestMonthKey } from "../../domain/caja-ventas/rules";
 import { err, ok, type Result } from "../../domain/shared/Result";
 import type { AppError, CajaVentasSnapshot } from "./dtos";
@@ -33,4 +34,17 @@ export async function loadCajaVentasMonth(
     return err({ code: "mapping", message: `Clave de mes inválida: ${monthKey}` });
   }
   return repository.loadMonth(monthKey);
+}
+
+export async function loadCajaVentasRange(
+  repository: CajaVentasRepository,
+  range: DateRange,
+): Promise<Result<CajaVentasSnapshot, AppError>> {
+  if (!isValidDateRange(range.start, range.end)) {
+    return err({
+      code: "mapping",
+      message: `Rango de fechas inválido: ${range.start} – ${range.end}`,
+    });
+  }
+  return repository.loadRange(range);
 }

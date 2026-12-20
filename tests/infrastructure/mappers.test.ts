@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   asNumber,
   mapCerradoCohortMonthly,
+  mapCerradoCohortRange,
   mapCerradoRow,
+  mapFunnelCallsWeekly,
   mapFunnelCohortMonthly,
+  mapFunnelCohortRange,
   mapReportingMonth,
   reportingMonthToPersistence,
 } from "../../src/infrastructure/supabase/mappers";
@@ -152,6 +155,83 @@ describe("mappers", () => {
     if (funnel.ok) {
       expect(funnel.value.roasFacturado).toBeNull();
       expect(funnel.value.cashCollectedRoas).toBeNull();
+    }
+  });
+
+  it("mapea las RPCs de rango libre y llamadas semanales", () => {
+    const cerrado = mapCerradoCohortRange({
+      range_start: "2026-12-01",
+      range_end: "2026-12-20",
+      sales_rows: 8,
+      cierres_count: 6,
+      dinero_invertido_eur: "2400.00",
+      facturado_eur: "24000.00",
+      facturado_usd: "25920.00",
+      recolectado_de_lo_facturado_eur: "12000.00",
+      recolectado_de_lo_facturado_usd: "12960.00",
+      recolectado_posterior_al_rango_eur: "0.00",
+      recolectado_posterior_al_rango_usd: "0.00",
+      recibido_de_anteriores_eur: "1500.00",
+      recibido_de_anteriores_usd: "1620.00",
+      pendiente_de_lo_facturado_eur: "12000.00",
+      roas_facturado: "10.00",
+      cash_collected_roas: "5.00",
+      llamadas_count: 30,
+      coste_por_llamada_eur: "80.00",
+      coste_por_llamada_relativo_pct: "2.00",
+      cac_eur: "400.00",
+      cac_relativo_pct: "10.00",
+    });
+    expect(cerrado.ok).toBe(true);
+    if (cerrado.ok) {
+      expect(cerrado.value.llamadasCount).toBe(30);
+      expect(cerrado.value.cacEur).toBe(400);
+    }
+
+    const funnel = mapFunnelCohortRange({
+      funnel: "backend",
+      dinero_invertido_eur: "0.00",
+      facturado_eur: "14920.00",
+      facturado_usd: "16400.00",
+      recolectado_de_lo_facturado_eur: "12420.00",
+      recolectado_de_lo_facturado_usd: "13413.60",
+      recolectado_posterior_al_rango_eur: "0.00",
+      recibido_de_anteriores_eur: "12500.00",
+      recibido_de_anteriores_usd: "13500.00",
+      roas_facturado: null,
+      cash_collected_roas: null,
+      active_sales_count: 4,
+      cierres_count: 4,
+      llamadas_count: 0,
+      coste_por_llamada_eur: null,
+      coste_por_llamada_relativo_pct: null,
+      cac_eur: null,
+      cac_relativo_pct: null,
+      clicks: 0,
+      impressions: 0,
+    });
+    expect(funnel.ok).toBe(true);
+    if (funnel.ok) {
+      expect(funnel.value.cacEur).toBeNull();
+      expect(funnel.value.costePorLlamadaEur).toBeNull();
+    }
+
+    const weekly = mapFunnelCallsWeekly({
+      week_start: "2026-11-30",
+      week_end: "2026-12-06",
+      funnel: "vsl",
+      llamadas_count: 5,
+      dinero_invertido_eur: "400.00",
+      coste_por_llamada_eur: "80.00",
+      coste_por_llamada_relativo_pct: "2.00",
+      cierres_count: 1,
+      cac_eur: "400.00",
+      cac_relativo_pct: "10.00",
+    });
+    expect(weekly.ok).toBe(true);
+    if (weekly.ok) {
+      expect(weekly.value.weekStart).toBe("2026-11-30");
+      expect(weekly.value.funnel).toBe("vsl");
     }
   });
 });

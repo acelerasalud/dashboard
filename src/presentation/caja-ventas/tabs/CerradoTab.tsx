@@ -1,17 +1,18 @@
 import type { CajaVentasSnapshot } from "../../../application/caja-ventas/dtos";
-import type { WeekFilter } from "../../../domain/caja-ventas/entities";
 import { formatFunnelLabel } from "../../../domain/caja-ventas/formatters";
-import { resolveCerradoCohortView } from "../../../domain/caja-ventas/kpis";
+import { cerradoViewFromRange } from "../../../domain/caja-ventas/kpis";
 import { cerradoWeekSubtotal } from "../../../domain/caja-ventas/rules";
 import { GroupedTable } from "../../shared/GroupedTable";
 import { Notes } from "../../shared/Notes";
 import { SectionHead } from "../../shared/SectionHead";
 import { FunnelPill, StatusBadge } from "../../shared/StatusBadge";
-import { formatIsoDay, groupLabel, notesFor, weekLabel } from "../helpers";
+import { formatIsoDay, mondayGroupId, mondayGroupTitle, notesFor, weekLabel } from "../helpers";
+import { AcquisitionKpiRow } from "../AcquisitionKpis";
+import { CallsWeeklyTable } from "../CallsWeeklyTable";
 import { CerradoKpiRow } from "../KpiRows";
 import { displayEur, displayPair, type MoneyView } from "../money";
 
-type Props = { snapshot: CajaVentasSnapshot; week: WeekFilter; money: MoneyView };
+type Props = { snapshot: CajaVentasSnapshot; money: MoneyView };
 
 function excelValue(money: MoneyView, amount: number | null, label: string | null) {
   if (label) return label;
@@ -19,15 +20,10 @@ function excelValue(money: MoneyView, amount: number | null, label: string | nul
   return displayEur(money, amount);
 }
 
-export function CerradoTab({ snapshot, week, money }: Props) {
-  const view = resolveCerradoCohortView(
-    snapshot.cerradoCohortMonthly,
-    snapshot.cerradoCohortWeekly,
-    week,
-    snapshot.cerradoRows,
-  );
+export function CerradoTab({ snapshot, money }: Props) {
+  const view = cerradoViewFromRange(snapshot.cerradoRange);
   const rows = snapshot.cerradoRows;
-  const label = weekLabel(snapshot, week);
+  const label = weekLabel(snapshot, "all");
   const notes = notesFor(snapshot, "cerrado");
 
   return (
@@ -38,12 +34,18 @@ export function CerradoTab({ snapshot, week, money }: Props) {
         eyebrow={`Conciliación · Excel CUENTAS · ${snapshot.month.excelTabName ?? snapshot.month.shortLabel.toUpperCase()}`}
         title={
           <>
-            Ventas <em>cerradas</em> {snapshot.month.label.toLowerCase()}
+            Ventas <em>cerradas</em> {label.toLowerCase()}
           </>
         }
         meta={`${label} · ${snapshot.month.cutoffLabel ?? ""}`}
       />
-      <CerradoKpiRow view={view} money={money} tag={week === "all" ? "" : week} />
+      <CerradoKpiRow view={view} money={money} />
+      <AcquisitionKpiRow metrics={view} money={money} title="Llamadas y adquisición global" />
+      <CallsWeeklyTable
+        rows={snapshot.funnelCallsWeekly}
+        money={money}
+        title="Llamadas por embudo y semana"
+      />
       <div className="card">
         <div className="ch">
           <div>
@@ -59,9 +61,11 @@ export function CerradoTab({ snapshot, week, money }: Props) {
         </div>
         <GroupedTable
           rows={rows}
-          weekFilter={week}
+          weekFilter="all"
           weekLabel={label}
-          groupLabel={(code) => groupLabel(snapshot, code)}
+          groupLabel={() => label}
+          groupId={(row) => mondayGroupId(row.saleDate, row.monthKey)}
+          groupTitle={(id) => mondayGroupTitle(id)}
           columns={[
             {
               header: "Persona real",
@@ -131,7 +135,7 @@ export function CerradoTab({ snapshot, week, money }: Props) {
           total={(group) => {
             const sub = cerradoWeekSubtotal(group);
             return [
-              `Total ${week === "all" ? snapshot.month.allLabel : week} · ${sub.count} op.`,
+              `Total ${label} · ${sub.count} op.`,
               "",
               "",
               "",

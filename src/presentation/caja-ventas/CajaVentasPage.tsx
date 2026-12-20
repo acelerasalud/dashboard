@@ -1,5 +1,5 @@
 import type { CajaVentasSnapshot } from "../../application/caja-ventas/dtos";
-import type { SubtabCode, WeekFilter } from "../../domain/caja-ventas/entities";
+import type { SubtabCode } from "../../domain/caja-ventas/entities";
 import type { MoneyView } from "./money";
 import { BackendTab } from "./tabs/BackendTab";
 import { Balance100kTab } from "./tabs/Balance100kTab";
@@ -19,26 +19,25 @@ export const CAJA_SUBTABS: { id: SubtabCode; label: string }[] = [
 
 type Props = {
   snapshot: CajaVentasSnapshot;
-  week: WeekFilter;
   subtab: SubtabCode;
   money: MoneyView;
 };
 
-export function CajaVentasPage({ snapshot, week, subtab, money }: Props) {
+export function CajaVentasPage({ snapshot, subtab, money }: Props) {
   switch (subtab) {
     case "cerrado":
-      return <CerradoTab snapshot={snapshot} week={week} money={money} />;
+      return <CerradoTab snapshot={snapshot} money={money} />;
     case "vsl":
-      return <FunnelTab snapshot={snapshot} week={week} funnel="vsl" money={money} />;
+      return <FunnelTab snapshot={snapshot} funnel="vsl" money={money} />;
     case "social":
-      return <FunnelTab snapshot={snapshot} week={week} funnel="social" money={money} />;
+      return <FunnelTab snapshot={snapshot} funnel="social" money={money} />;
     case "webinar":
-      return <FunnelTab snapshot={snapshot} week={week} funnel="webinar" money={money} />;
+      return <FunnelTab snapshot={snapshot} funnel="webinar" money={money} />;
     case "backend":
-      return <BackendTab snapshot={snapshot} week={week} money={money} />;
+      return <BackendTab snapshot={snapshot} money={money} />;
     case "cash_atrasado":
-      return <CashAtrasadoTab snapshot={snapshot} week={week} money={money} />;
+      return <CashAtrasadoTab snapshot={snapshot} week="all" money={money} />;
     case "balance_100k":
-      return <Balance100kTab snapshot={snapshot} week={week} money={money} />;
+      return <Balance100kTab snapshot={snapshot} week="all" money={money} />;
   }
 }

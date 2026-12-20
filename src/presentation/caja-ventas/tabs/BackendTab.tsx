@@ -1,38 +1,32 @@
 import type { CajaVentasSnapshot } from "../../../application/caja-ventas/dtos";
-import type { WeekFilter } from "../../../domain/caja-ventas/entities";
 import { formatMoney, formatNumberEs } from "../../../domain/caja-ventas/formatters";
-import { resolveFunnelCohortView } from "../../../domain/caja-ventas/kpis";
+import { funnelViewFromRange } from "../../../domain/caja-ventas/kpis";
 import { sumBy } from "../../../domain/caja-ventas/rules";
 import { BarChart } from "../../shared/BarChart";
 import { GroupedTable } from "../../shared/GroupedTable";
 import { Notes } from "../../shared/Notes";
 import { SectionHead } from "../../shared/SectionHead";
 import { FunnelPill, StatusBadge } from "../../shared/StatusBadge";
-import { groupLabel, notesFor, weekLabel } from "../helpers";
+import { mondayGroupId, mondayGroupTitle, notesFor, weekLabel } from "../helpers";
+import { AcquisitionKpiRow } from "../AcquisitionKpis";
+import { CallsWeeklyTable } from "../CallsWeeklyTable";
 import { FunnelKpiRow } from "../KpiRows";
 import { amountUsd, displayEur, displayPair, type MoneyView } from "../money";
 
 export function BackendTab({
   snapshot,
-  week,
   money,
 }: {
   snapshot: CajaVentasSnapshot;
-  week: WeekFilter;
   money: MoneyView;
 }) {
-  const cohort = resolveFunnelCohortView(
-    snapshot.funnelCohortMonthly,
-    snapshot.funnelCohortWeekly,
-    "backend",
-    week,
-  );
+  const cohort = funnelViewFromRange(snapshot.funnelRange.find((row) => row.funnel === "backend"));
   const operations = snapshot.funnelOperations.filter((row) => row.funnel === "backend");
   const expired = snapshot.backendRenewals.filter((row) => row.renewalStatus === "caducada");
   const open = snapshot.backendRenewals.filter((row) => row.renewalStatus === "abierta" || row.renewalStatus === "caducada" || row.renewalStatus === "propuesta_enviada");
   const weekly = snapshot.balanceWeekly;
   const chartWeeks = ["S1", "S2", "S3", "S4"] as const;
-  const label = weekLabel(snapshot, week);
+  const label = weekLabel(snapshot, "all");
   const potentialEur = expired.reduce((total, row) => total + row.expectedTicketEur * row.closeProbability, 0);
 
   return (
@@ -44,7 +38,8 @@ export function BackendTab({
         title={<>Back-<em>end</em></>}
         meta={`${label} · ${snapshot.month.cutoffLabel ?? ""}`}
       />
-      <FunnelKpiRow view={cohort} money={money} tag={week === "all" ? "" : week} />
+      <FunnelKpiRow view={cohort} money={money} />
+      <AcquisitionKpiRow metrics={cohort} money={money} title="Llamadas y CAC del embudo" />
       <div className="chips">
         <span className="chip"><b>{formatNumberEs(open.length)}</b> renovaciones abiertas</span>
         <span className="chip"><b>{expired.length}</b> caducadas sin propuesta</span>
@@ -64,7 +59,7 @@ export function BackendTab({
               color: "#c3b3ff",
               values: chartWeeks.map((code) => amountUsd(money, weekly.find((row) => row.weekCode === code)?.cashNewBackendUsd ?? 0)),
             }]}
-            highlight={week === "all" ? null : week}
+            highlight={null}
             formatValue={(value) => formatMoney(value, money.currency, 0)}
           />
         </div>
@@ -87,9 +82,11 @@ export function BackendTab({
         <div className="ch"><div><h3>Operaciones Back-end por semana</h3></div></div>
         <GroupedTable
           rows={operations}
-          weekFilter={week}
+          weekFilter="all"
           weekLabel={label}
-          groupLabel={(code) => groupLabel(snapshot, code)}
+          groupLabel={() => label}
+          groupId={(row) => mondayGroupId(row.operationDate, row.monthKey)}
+          groupTitle={(id) => mondayGroupTitle(id)}
           columns={[
             { header: "Cliente", render: (row) => <span className="nm">{row.clientName}</span> },
             { header: "Tipo", render: (row) => <FunnelPill funnel="backend" label={row.operationType ?? "Back-end"} /> },
@@ -110,6 +107,12 @@ export function BackendTab({
           ]}
         />
       </div>
+      <CallsWeeklyTable
+        rows={snapshot.funnelCallsWeekly}
+        money={money}
+        funnel="backend"
+        title="Llamadas por semana"
+      />
       <Notes title="Detalle" items={notesFor(snapshot, "backend").map((note) => note.body)} />
     </div>
   );

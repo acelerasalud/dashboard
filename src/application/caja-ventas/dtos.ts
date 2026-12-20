@@ -1,15 +1,19 @@
 import type {
+  AdSpendDaily,
   BackendRenewal,
   BalanceProjection,
   BalanceSummary,
   BalanceWeeklyRow,
   CashAtrasadoRow,
   CerradoCohortMonthly,
+  CerradoCohortRange,
   CerradoCohortWeekly,
   CerradoKpiRow,
   CerradoRow,
   Closer,
+  FunnelCallsWeeklyRow,
   FunnelCohortMonthly,
+  FunnelCohortRange,
   FunnelCohortWeekly,
   FunnelMixRow,
   FunnelOperation,
@@ -20,8 +24,11 @@ import type {
   ReportingMonth,
   ReportingWeek,
 } from "../../domain/caja-ventas/entities";
+import type { DateRange } from "../../domain/caja-ventas/dateRange";
 
 export type CajaVentasSnapshot = {
+  readonly range: DateRange;
+  readonly rangeLabel: string;
   readonly month: ReportingMonth;
   readonly weeks: readonly ReportingWeek[];
   readonly closers: readonly Closer[];
@@ -29,8 +36,12 @@ export type CajaVentasSnapshot = {
   readonly cerradoRows: readonly CerradoRow[];
   readonly cerradoCohortMonthly: CerradoCohortMonthly | null;
   readonly cerradoCohortWeekly: readonly CerradoCohortWeekly[];
+  readonly cerradoRange: CerradoCohortRange | null;
   readonly funnelCohortMonthly: readonly FunnelCohortMonthly[];
   readonly funnelCohortWeekly: readonly FunnelCohortWeekly[];
+  readonly funnelRange: readonly FunnelCohortRange[];
+  readonly funnelCallsWeekly: readonly FunnelCallsWeeklyRow[];
+  readonly adSpendDaily: readonly AdSpendDaily[];
   readonly funnelPerformance: readonly FunnelPerformanceRow[];
   readonly funnelOperations: readonly FunnelOperation[];
   readonly metaAds: readonly MetaAdsWeek[];
