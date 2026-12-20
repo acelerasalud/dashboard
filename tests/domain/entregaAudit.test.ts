@@ -45,6 +45,8 @@ describe("payload de auditoría a ENTREGO", () => {
         metrics: { tasa_cierre: 0 },
         statuses: { tasa_cierre: "red" },
         notes: null,
+        ticketEur: 500,
+        ticketIsDefault: true,
       },
       decisions: [
         {

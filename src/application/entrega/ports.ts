@@ -7,6 +7,7 @@ export type CreateAuditRequestInput = {
   readonly clientId: string;
   readonly requestedBy: string;
   readonly promptPayload: string;
+  readonly targetBot: string;
 };
 
 export interface EntregaRepository {

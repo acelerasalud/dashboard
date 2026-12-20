@@ -43,6 +43,7 @@ export async function requestEntregoAudit(
     clientId: context.client.id,
     requestedBy: context.requestedBy,
     promptPayload: prepared.promptPayload,
+    targetBot: ENTREGO_BOT,
   });
   if (!created.ok) {
     return created;

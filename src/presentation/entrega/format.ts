@@ -1,5 +1,4 @@
 import { formatNumberEs } from "../../domain/caja-ventas/formatters";
-import type { MetricBenchmark } from "../../domain/entrega/entities";
 
 export function formatDateTimeEs(value: string | null | undefined): string {
   if (!value) return "—";
@@ -21,22 +20,6 @@ export function formatIsoDayEs(value: string | null | undefined): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
   if (!match) return value;
   return `${match[3]}-${match[2]}-${match[1]}`;
-}
-
-export function formatMetricValue(value: number | null | undefined, benchmark: MetricBenchmark | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) {
-    return "—";
-  }
-  if (!benchmark) {
-    return formatNumberEs(value, Number.isInteger(value) ? 0 : 2);
-  }
-  if (benchmark.unit === "€") {
-    return `${formatNumberEs(value, 2)} €`;
-  }
-  if (benchmark.unit === "%") {
-    return `${formatNumberEs(value, 2)} %`;
-  }
-  return `${formatNumberEs(value, Number.isInteger(value) ? 0 : 2)} ${benchmark.unit}`.trim();
 }
 
 export function formatPct(value: number): string {

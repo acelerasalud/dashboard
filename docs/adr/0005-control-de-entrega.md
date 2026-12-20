@@ -22,7 +22,9 @@ La UI no consulta Supabase. `loadEntrega` lee:
 - `v_delivery_alerts`
 - `delivery_metric_benchmarks`
 
-La ficha de cliente carga además `delivery_client_weekly_metrics`, `delivery_client_decisions` y `delivery_audit_requests`. Los roles `ceo` y `direccion` pueden actualizar `delivery_alerts.status` y crear solicitudes en `delivery_audit_requests`.
+La ficha de cliente carga además `delivery_client_weekly_metrics`, `v_delivery_client_monthly_metrics`, `delivery_client_decisions` y `delivery_audit_requests`. Los roles `ceo` y `direccion` pueden actualizar `delivery_alerts.status` y crear solicitudes en `delivery_audit_requests`.
+
+La tarjeta de métricas de la ficha permite conmutar **Mes por mes** y **Semana por semana**. La vista mensual lee `v_delivery_client_monthly_metrics` (migración `0008_control_entrega_tabla_completa.sql`, ya aplicada en live). El rango de fechas recorta semanas por `week_start` y meses cuyo intervalo solapa el rango. CPLL relativo y CAC relativo usan el ticket del periodo: 500 € cuando `ticket_is_default` es verdadero.
 
 ### Separación de `sin_lanzar`
 
@@ -46,6 +48,8 @@ La ficha muestra el semáforo persistido en `statuses`. Si falta el color y hay 
 ### Solicitudes a ENTREGO
 
 El botón «Solicitar auditoría e informe completo a ENTREGO» inserta una fila con `target_bot = 'ENTREGO'` y un `prompt_payload` JSON con el contexto del alumno (estado, Slack, Sheet, última semana, alertas abiertas y decisiones recientes). La ficha lista el historial de solicitudes y permite copiar un prompt listo para pegar en `@ENTREGO`.
+
+Si el alumno no tiene filas de métricas o no tiene `drive_sheet_id`, la tarjeta de métricas muestra el botón **Rastreo de métricas**. Ese botón inserta `target_bot = 'RASTREO_METRICAS'` con un payload `[RASTREO_METRICAS]` (nombre, mentor y canal de Slack) para que Grok Bot localice el Drive y sincronice las métricas, aplicando ticket de 500 € si no consta. El historial de rastreo se muestra aparte del de ENTREGO, y el botón queda bloqueado mientras la última solicitud esté `pendiente` o `enviada`.
 
 ## Consecuencias
 

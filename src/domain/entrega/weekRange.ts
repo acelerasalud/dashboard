@@ -47,6 +47,8 @@ export function filterWeeksByRange(
     .sort((left, right) => (left.weekStart < right.weekStart ? 1 : left.weekStart > right.weekStart ? -1 : 0));
 }
 
+export { filterMonthsByRange, isMonthInRange } from "./clientSheet";
+
 export function isValidOptionalRange(start: string | null, end: string | null): boolean {
   if (start && !isIsoDate(start)) return false;
   if (end && !isIsoDate(end)) return false;

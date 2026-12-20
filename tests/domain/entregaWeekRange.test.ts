@@ -11,6 +11,8 @@ function week(weekStart: string): ClientWeeklyMetrics {
     metrics: {},
     statuses: {},
     notes: null,
+    ticketEur: 500,
+    ticketIsDefault: true,
   };
 }
 

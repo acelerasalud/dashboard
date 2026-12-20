@@ -1,6 +1,11 @@
 import type { DeliveryAlert, DeliveryClient, ClientDecision, ClientWeeklyMetrics } from "./entities";
 
 export const ENTREGO_BOT = "ENTREGO";
+export const RASTREO_METRICAS_BOT = "RASTREO_METRICAS";
+export const DEFAULT_TRACKING_TICKET_EUR = 500;
+
+export const METRICS_TRACKING_CONFIRMATION =
+  "Rastreo de métricas solicitado: Grok Bot buscará el Drive en su canal de Slack y cargará sus métricas aquí";
 
 export type EntregoAuditContext = {
   readonly client: DeliveryClient;
@@ -99,6 +104,107 @@ export function buildEntregoAuditPayload(context: EntregoAuditContext): EntregoA
 
 export function serializeEntregoAuditPayload(payload: EntregoAuditPayload): string {
   return JSON.stringify(payload, null, 2);
+}
+
+export type MetricsTrackingContext = {
+  readonly client: DeliveryClient;
+  readonly requestedBy: string;
+};
+
+export type MetricsTrackingPayload = {
+  readonly marker: "[RASTREO_METRICAS]";
+  readonly target_bot: typeof RASTREO_METRICAS_BOT;
+  readonly requested_by: string;
+  readonly client_id: string;
+  readonly client_name: string;
+  readonly mentor_code: string;
+  readonly mentor_name: string;
+  readonly slack_channel_id: string | null;
+  readonly slack_channel_name: string | null;
+  readonly slack_channel_url: string | null;
+  readonly drive_sheet_id: string | null;
+  readonly default_ticket_eur: typeof DEFAULT_TRACKING_TICKET_EUR;
+  readonly instruction: string;
+};
+
+export function needsMetricsTracking(input: {
+  readonly driveSheetId: string | null;
+  readonly weeksCount: number;
+  readonly monthsCount: number;
+}): boolean {
+  return (input.weeksCount === 0 && input.monthsCount === 0) || !input.driveSheetId;
+}
+
+export function latestMetricsTrackingRequest<T extends { targetBot: string; requestedAt: string }>(
+  requests: readonly T[],
+): T | null {
+  const tracking = requests
+    .filter((request) => request.targetBot === RASTREO_METRICAS_BOT)
+    .slice()
+    .sort((left, right) => (left.requestedAt < right.requestedAt ? 1 : left.requestedAt > right.requestedAt ? -1 : 0));
+  return tracking[0] ?? null;
+}
+
+export function canRequestMetricsTracking(
+  latest: { readonly status: string } | null,
+): boolean {
+  if (!latest) {
+    return true;
+  }
+  return latest.status === "completada";
+}
+
+export function metricsTrackingButtonState(input: {
+  readonly driveSheetId: string | null;
+  readonly weeksCount: number;
+  readonly monthsCount: number;
+  readonly latestStatus: string | null;
+}): {
+  readonly visible: boolean;
+  readonly enabled: boolean;
+  readonly latestStatus: string | null;
+} {
+  const visible = needsMetricsTracking(input);
+  return {
+    visible,
+    enabled: visible && canRequestMetricsTracking(input.latestStatus ? { status: input.latestStatus } : null),
+    latestStatus: input.latestStatus,
+  };
+}
+
+export function buildMetricsTrackingPayload(context: MetricsTrackingContext): MetricsTrackingPayload {
+  return {
+    marker: "[RASTREO_METRICAS]",
+    target_bot: RASTREO_METRICAS_BOT,
+    requested_by: context.requestedBy,
+    client_id: context.client.id,
+    client_name: context.client.clientName,
+    mentor_code: context.client.mentorCode,
+    mentor_name: context.client.mentorName,
+    slack_channel_id: context.client.slackChannelId,
+    slack_channel_name: context.client.slackChannelName,
+    slack_channel_url: context.client.slackChannelUrl,
+    drive_sheet_id: context.client.driveSheetId,
+    default_ticket_eur: DEFAULT_TRACKING_TICKET_EUR,
+    instruction:
+      "Entra en el Slack de esta persona, busca su Google Drive con las métricas y sincronízalas en Supabase. Si no consta el ticket real, aplica 500 € por defecto.",
+  };
+}
+
+export function serializeMetricsTrackingPayload(payload: MetricsTrackingPayload): string {
+  return [
+    payload.marker,
+    `Alumno: ${payload.client_name}`,
+    `Mentor: ${payload.mentor_name} (${payload.mentor_code})`,
+    `slack_channel_id: ${payload.slack_channel_id ?? "sin canal"}`,
+    `slack_channel_name: ${payload.slack_channel_name ?? "sin nombre"}`,
+    `slack_channel_url: ${payload.slack_channel_url ?? "sin URL"}`,
+    `drive_sheet_id: ${payload.drive_sheet_id ?? "sin hoja detectada"}`,
+    `Ticket por defecto: ${payload.default_ticket_eur} €`,
+    payload.instruction,
+    "",
+    JSON.stringify(payload, null, 2),
+  ].join("\n");
 }
 
 export function buildEntregoCopyPrompt(payload: EntregoAuditPayload): string {

@@ -10,6 +10,7 @@ import {
   type AuditRequest,
   type AuditRequestStatus,
   type ClientDecision,
+  type ClientMonthlyMetrics,
   type ClientWeeklyMetrics,
   type DeliveryAlert,
   type DeliveryClient,
@@ -100,14 +101,39 @@ function asJsonObject(value: unknown, field: string): Result<Row, MappingError> 
   return err({ code: "mapping", message: `Objeto JSON inválido: ${field}` });
 }
 
+function asBooleanLoose(value: unknown): boolean | null {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  if (value === "true") {
+    return true;
+  }
+  if (value === "false") {
+    return false;
+  }
+  return null;
+}
+
 function mapMetricValues(value: unknown, field: string): Result<WeeklyMetricValues, MappingError> {
   const object = asJsonObject(value, field);
   if (!object.ok) return object;
   const mapped: Record<string, number | null> = {};
   for (const [key, item] of Object.entries(object.value)) {
+    if (key === "ticket_is_default") {
+      continue;
+    }
     mapped[key] = asMetricNumber(item);
   }
   return ok(mapped);
+}
+
+function extractTicket(metrics: Row): { ticketEur: number | null; ticketIsDefault: boolean } {
+  const ticketEur = asMetricNumber(metrics.ticket_eur);
+  const flagged = asBooleanLoose(metrics.ticket_is_default);
+  return {
+    ticketEur,
+    ticketIsDefault: flagged ?? ticketEur === null,
+  };
 }
 
 function mapMetricStatuses(value: unknown, field: string): Result<WeeklyMetricStatuses, MappingError> {
@@ -386,11 +412,14 @@ export function mapClientWeeklyMetrics(input: unknown): Result<ClientWeeklyMetri
   const clientId = asString(row.value.client_id, "client_id");
   const weekStart = asDateOnly(row.value.week_start, "week_start");
   const weekLabel = asString(row.value.week_label, "week_label");
-  const metrics = mapMetricValues(row.value.metrics, "metrics");
+  const metricsObject = asJsonObject(row.value.metrics, "metrics");
+  if (!metricsObject.ok) return metricsObject;
+  const metrics = mapMetricValues(metricsObject.value, "metrics");
   const statuses = mapMetricStatuses(row.value.statuses, "statuses");
   for (const result of [id, clientId, weekStart, weekLabel, metrics, statuses]) {
     if (!result.ok) return result;
   }
+  const ticket = extractTicket(metricsObject.value);
   return ok({
     id: (id as { value: string }).value,
     clientId: (clientId as { value: string }).value,
@@ -399,6 +428,60 @@ export function mapClientWeeklyMetrics(input: unknown): Result<ClientWeeklyMetri
     metrics: (metrics as { value: WeeklyMetricValues }).value,
     statuses: (statuses as { value: WeeklyMetricStatuses }).value,
     notes: asStringOrNull(row.value.notes),
+    ticketEur: ticket.ticketEur,
+    ticketIsDefault: ticket.ticketIsDefault,
+  });
+}
+
+const MONTHLY_METRIC_FIELDS = [
+  "inversion_eur",
+  "nuevos_seguidores",
+  "coste_seguidor",
+  "visitas_perfil",
+  "coste_visitante",
+  "pct_visita_seguidor",
+  "ofertas_llamada",
+  "tasa_oferta",
+  "ofertas_aceptadas",
+  "tasa_aceptacion",
+  "llamadas",
+  "coste_llamada",
+  "cpll_relativo",
+  "ventas",
+  "tasa_cierre",
+  "cac_relativo",
+  "ticket_eur",
+] as const;
+
+export function mapClientMonthlyMetrics(input: unknown): Result<ClientMonthlyMetrics, MappingError> {
+  const row = requireRow(input, "v_delivery_client_monthly_metrics");
+  if (!row.ok) return row;
+  const clientId = asString(row.value.client_id, "client_id");
+  const monthKey = asString(row.value.month_key, "month_key");
+  const monthStart = asDateOnly(row.value.month_start, "month_start");
+  const weeksCount = asNumber(row.value.weeks_count, "weeks_count");
+  const ticketEur = asNumberOrNull(row.value.ticket_eur, "ticket_eur");
+  const ticketIsDefault = asBoolean(row.value.ticket_is_default, "ticket_is_default");
+  const statuses = mapMetricStatuses(row.value.statuses, "statuses");
+  for (const result of [clientId, monthKey, monthStart, weeksCount, ticketEur, ticketIsDefault, statuses]) {
+    if (!result.ok) return result;
+  }
+  if (!/^\d{4}-\d{2}$/.test((monthKey as { value: string }).value)) {
+    return err({ code: "mapping", message: `month_key inválido: ${(monthKey as { value: string }).value}` });
+  }
+  const metrics: Record<string, number | null> = {};
+  for (const field of MONTHLY_METRIC_FIELDS) {
+    metrics[field] = asMetricNumber(row.value[field]);
+  }
+  return ok({
+    clientId: (clientId as { value: string }).value,
+    monthKey: (monthKey as { value: string }).value,
+    monthStart: (monthStart as { value: string }).value,
+    weeksCount: (weeksCount as { value: number }).value,
+    ticketEur: (ticketEur as { value: number | null }).value,
+    ticketIsDefault: (ticketIsDefault as { value: boolean }).value,
+    metrics,
+    statuses: (statuses as { value: WeeklyMetricStatuses }).value,
   });
 }
 

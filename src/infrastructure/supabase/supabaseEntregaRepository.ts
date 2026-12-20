@@ -2,7 +2,6 @@ import type { CreateAuditRequestInput, EntregaRepository } from "../../applicati
 import type { EntregaSnapshot } from "../../application/entrega/dtos";
 import type { AppError } from "../../application/caja-ventas/dtos";
 import type { AlertStatus, AuditRequest, DeliveryClientDetail } from "../../domain/entrega/entities";
-import { ENTREGO_BOT } from "../../domain/entrega/audit";
 import { err, ok, type Result } from "../../domain/shared/Result";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fromMapping, fromPostgrest } from "./errors";
@@ -10,6 +9,7 @@ import { firstRpcRow, mapMany } from "./mappers";
 import {
   mapAuditRequest,
   mapClientDecision,
+  mapClientMonthlyMetrics,
   mapClientWeeklyMetrics,
   mapDeliveryAlert,
   mapDeliveryClient,
@@ -64,13 +64,18 @@ export class SupabaseEntregaRepository implements EntregaRepository {
   }
 
   async loadClientDetail(clientId: string): Promise<Result<DeliveryClientDetail, AppError>> {
-    const [client, weeks, decisions, alerts, audits, benchmarks] = await Promise.all([
+    const [client, weeks, months, decisions, alerts, audits, benchmarks] = await Promise.all([
       this.client.from("v_delivery_clients").select("*").eq("id", clientId).maybeSingle(),
       this.client
         .from("delivery_client_weekly_metrics")
         .select("*")
         .eq("client_id", clientId)
         .order("week_start", { ascending: false }),
+      this.client
+        .from("v_delivery_client_monthly_metrics")
+        .select("*")
+        .eq("client_id", clientId)
+        .order("month_start", { ascending: false }),
       this.client
         .from("delivery_client_decisions")
         .select("*")
@@ -85,7 +90,7 @@ export class SupabaseEntregaRepository implements EntregaRepository {
       this.client.from("delivery_metric_benchmarks").select("*").order("sort_order"),
     ]);
 
-    const firstError = [client, weeks, decisions, alerts, audits, benchmarks].find((result) => result.error);
+    const firstError = [client, weeks, months, decisions, alerts, audits, benchmarks].find((result) => result.error);
     if (firstError?.error) {
       return err(fromPostgrest(firstError.error.message, firstError.error.code));
     }
@@ -97,6 +102,8 @@ export class SupabaseEntregaRepository implements EntregaRepository {
     if (!mappedClient.ok) return err(fromMapping(mappedClient.error));
     const mappedWeeks = mapMany(weeks.data ?? [], mapClientWeeklyMetrics, "delivery_client_weekly_metrics");
     if (!mappedWeeks.ok) return err(fromMapping(mappedWeeks.error));
+    const mappedMonths = mapMany(months.data ?? [], mapClientMonthlyMetrics, "v_delivery_client_monthly_metrics");
+    if (!mappedMonths.ok) return err(fromMapping(mappedMonths.error));
     const mappedDecisions = mapMany(decisions.data ?? [], mapClientDecision, "delivery_client_decisions");
     if (!mappedDecisions.ok) return err(fromMapping(mappedDecisions.error));
     const mappedAlerts = mapMany(alerts.data ?? [], mapDeliveryAlert, "v_delivery_alerts");
@@ -109,6 +116,7 @@ export class SupabaseEntregaRepository implements EntregaRepository {
     return ok({
       client: mappedClient.value,
       weeks: mappedWeeks.value,
+      months: mappedMonths.value,
       decisions: mappedDecisions.value,
       alerts: mappedAlerts.value,
       auditRequests: mappedAudits.value,
@@ -141,7 +149,7 @@ export class SupabaseEntregaRepository implements EntregaRepository {
       .insert({
         client_id: input.clientId,
         requested_by: input.requestedBy,
-        target_bot: ENTREGO_BOT,
+        target_bot: input.targetBot,
         prompt_payload: input.promptPayload,
         status: "pendiente",
       })
@@ -153,7 +161,7 @@ export class SupabaseEntregaRepository implements EntregaRepository {
     if (!data) {
       return err({
         code: "unauthorized",
-        message: "No se pudo registrar la solicitud de auditoría a ENTREGO.",
+        message: "No se pudo registrar la solicitud.",
       });
     }
     const mapped = mapAuditRequest(data);
