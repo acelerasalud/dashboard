@@ -190,69 +190,74 @@ function streamClaudeResponse(options: {
 }
 
 export default async (req: Request) => {
-  if (req.method !== "POST") {
-    return jsonError(405, "Usa POST para consultar el mini chat.");
-  }
-
-  const token = extractBearerToken(req.headers.get("authorization"));
-  if (!token) {
-    return jsonError(401, "Falta la cabecera Authorization: Bearer <access_token>.");
-  }
-
-  if (!isAiGatewayConfigured()) {
-    return jsonError(
-      503,
-      "Hace falta activar Netlify AI Gateway o configurar ANTHROPIC_API_KEY para usar el mini chat con Claude.",
-    );
-  }
-
-  const supabaseEnv = readDashboardAiEnv();
-  if (!supabaseEnv) {
-    return jsonError(
-      503,
-      "Faltan VITE_SUPABASE_URL / SUPABASE_URL o VITE_SUPABASE_ANON_KEY / SUPABASE_ANON_KEY en el runtime de la función.",
-    );
-  }
-
-  let body: ChatRequestBody;
   try {
-    body = (await req.json()) as ChatRequestBody;
-  } catch {
-    return jsonError(400, "El cuerpo de la petición debe ser JSON válido.");
+    if (req.method !== "POST") {
+      return jsonError(405, "Usa POST para consultar el mini chat.");
+    }
+
+    const token = extractBearerToken(req.headers.get("authorization"));
+    if (!token) {
+      return jsonError(401, "Falta la cabecera Authorization: Bearer <access_token>.");
+    }
+
+    const supabaseEnv = readDashboardAiEnv();
+    if (!supabaseEnv) {
+      return jsonError(
+        503,
+        "Faltan VITE_SUPABASE_URL / SUPABASE_URL o VITE_SUPABASE_ANON_KEY / SUPABASE_ANON_KEY en el runtime de la función.",
+      );
+    }
+
+    const supabase = createClient(supabaseEnv.supabaseUrl, supabaseEnv.supabaseAnonKey, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+
+    const { data: userData, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !userData.user) {
+      return jsonError(401, "La sesión de Supabase no es válida.");
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("dashboard_users")
+      .select("role, is_active")
+      .eq("user_id", userData.user.id)
+      .maybeSingle();
+
+    if (profileError || !profile || profile.is_active !== true || !isAllowedDashboardRole(profile.role)) {
+      return jsonError(401, "El usuario no tiene rol ceo o direccion activo.");
+    }
+
+    if (!isAiGatewayConfigured()) {
+      return jsonError(
+        503,
+        "Hace falta activar Netlify AI Gateway o configurar ANTHROPIC_API_KEY para usar el mini chat con Claude.",
+      );
+    }
+
+    let body: ChatRequestBody;
+    try {
+      body = (await req.json()) as ChatRequestBody;
+    } catch {
+      return jsonError(400, "El cuerpo de la petición debe ser JSON válido.");
+    }
+
+    const turns = parseChatTurns(body.messages);
+    if (!turns) {
+      return jsonError(400, "Envía messages con al menos un turno de usuario.");
+    }
+
+    const activeContext = readActiveContext(body.activeContext);
+    const question = turns[turns.length - 1]?.content ?? "";
+    const snapshot = await loadDashboardSnapshot(supabase, question, activeContext);
+    const contextBlock = buildDashboardContextBlock(snapshot);
+    const model = process.env.CLAUDE_MODEL || "claude-sonnet-4-6";
+
+    return streamClaudeResponse({ model, contextBlock, turns });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "No se pudo completar la consulta del mini chat.";
+    return jsonError(500, message);
   }
-
-  const turns = parseChatTurns(body.messages);
-  if (!turns) {
-    return jsonError(400, "Envía messages con al menos un turno de usuario.");
-  }
-
-  const supabase = createClient(supabaseEnv.supabaseUrl, supabaseEnv.supabaseAnonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-
-  const { data: userData, error: userError } = await supabase.auth.getUser(token);
-  if (userError || !userData.user) {
-    return jsonError(401, "La sesión de Supabase no es válida.");
-  }
-
-  const { data: profile, error: profileError } = await supabase
-    .from("dashboard_users")
-    .select("role, is_active")
-    .eq("user_id", userData.user.id)
-    .maybeSingle();
-
-  if (profileError || !profile || profile.is_active !== true || !isAllowedDashboardRole(profile.role)) {
-    return jsonError(401, "El usuario no tiene rol ceo o direccion activo.");
-  }
-
-  const activeContext = readActiveContext(body.activeContext);
-  const question = turns[turns.length - 1]?.content ?? "";
-  const snapshot = await loadDashboardSnapshot(supabase, question, activeContext);
-  const contextBlock = buildDashboardContextBlock(snapshot);
-  const model = process.env.CLAUDE_MODEL || "claude-sonnet-4-6";
-
-  return streamClaudeResponse({ model, contextBlock, turns });
 };
 
 export const config = { path: "/api/dashboard-ai-chat", method: "POST" };
