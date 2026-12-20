@@ -67,6 +67,23 @@ const snapshot: DashboardAiSnapshot = {
       ],
     },
   },
+  contenido: {
+    calendarSummary: {
+      source: "v_content_calendar_summary",
+      ok: true,
+      data: { continuous_coverage_until: "2026-12-30", first_missing_reel_date: "2026-12-31", reels_to_record_next_30d: 7 },
+    },
+    botCreations: {
+      source: "v_content_bot_creations",
+      ok: true,
+      data: [{ title: "CON-73", source_bot: "CONTENIDO", status: "listo_revision" }],
+    },
+    fathomIdeas: {
+      source: "v_content_fathom_ideas",
+      ok: true,
+      data: [{ idea_title: "Subiste 3 vídeos", suggested_format: "reel", status: "nueva" }],
+    },
+  },
   clientDetails: [
     {
       clientId: "c1",
@@ -112,6 +129,10 @@ describe("dashboard AI context", () => {
     expect(block).toContain("107");
     expect(block).toContain("v_delivery_client_monthly_metrics");
     expect(block).toContain("Revisar oferta");
+    expect(block).toContain("v_content_calendar_summary");
+    expect(block).toContain("2026-12-30");
+    expect(block).toContain("CON-73");
+    expect(block).toContain("Subiste 3 vídeos");
     expect(block).not.toContain("slack_channel_id");
   });
 

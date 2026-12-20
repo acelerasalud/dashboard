@@ -7,6 +7,8 @@ import { loadAdquisicion } from "../application/adquisicion/loadAdquisicion";
 import type { AdquisicionSnapshot } from "../application/adquisicion/dtos";
 import { loadEntrega } from "../application/entrega/loadEntrega";
 import type { EntregaSnapshot } from "../application/entrega/dtos";
+import { loadContenido } from "../application/contenido/loadContenido";
+import type { ContenidoSnapshot } from "../application/contenido/dtos";
 import type { AppContainer } from "../composition/container";
 import { resolveFxEurUsd, type Currency } from "../domain/caja-ventas/currency";
 import {
@@ -23,6 +25,7 @@ import {
 } from "../domain/caja-ventas/entities";
 import { ADQUISICION_SUBTABS, type AdquisicionSubtab } from "../domain/adquisicion/entities";
 import { ENTREGA_SUBTABS, type EntregaSubtab } from "../domain/entrega/entities";
+import { CONTENIDO_SUBTABS, type ContenidoSubtab } from "../domain/contenido/entities";
 import { readStoredCurrency, storeCurrency } from "../presentation/caja-ventas/currencyStorage";
 import { pickLatestMonthKey } from "../domain/caja-ventas/rules";
 import { AccessPending } from "../presentation/auth/AccessPending";
@@ -30,6 +33,7 @@ import { LoginPage } from "../presentation/auth/LoginPage";
 import { CAJA_SUBTABS, CajaVentasPage } from "../presentation/caja-ventas/CajaVentasPage";
 import { ADQUISICION_SUBTAB_ITEMS, AdquisicionPage } from "../presentation/adquisicion/AdquisicionPage";
 import { ENTREGA_SUBTAB_ITEMS, EntregaPage } from "../presentation/entrega/EntregaPage";
+import { CONTENIDO_SUBTAB_ITEMS, ContenidoPage } from "../presentation/contenido/ContenidoPage";
 import { ComingSoonPage } from "../presentation/coming-soon/ComingSoonPage";
 import { EvoShell, MAIN_TABS, type MainTabId } from "../presentation/layout/EvoShell";
 
@@ -45,6 +49,10 @@ function isAdquisicionSubtab(value: string | undefined): value is AdquisicionSub
 
 function isEntregaSubtab(value: string | undefined): value is EntregaSubtab {
   return Boolean(value && (ENTREGA_SUBTABS as readonly string[]).includes(value));
+}
+
+function isContenidoSubtab(value: string | undefined): value is ContenidoSubtab {
+  return Boolean(value && (CONTENIDO_SUBTABS as readonly string[]).includes(value));
 }
 
 function readHash(): {
@@ -73,11 +81,13 @@ export function App({ container }: Props) {
   const [cajaSubtab, setCajaSubtab] = useState<CajaSubtabCode>("cerrado");
   const [adquisicionSubtab, setAdquisicionSubtab] = useState<AdquisicionSubtab>("zerochats");
   const [entregaSubtab, setEntregaSubtab] = useState<EntregaSubtab>("global");
+  const [contenidoSubtab, setContenidoSubtab] = useState<ContenidoSubtab>("calendario");
   const [entregaMentor, setEntregaMentor] = useState("alicia");
   const [entregaClientId, setEntregaClientId] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<CajaVentasSnapshot | null>(null);
   const [adquisicion, setAdquisicion] = useState<AdquisicionSnapshot | null>(null);
   const [entrega, setEntrega] = useState<EntregaSnapshot | null>(null);
+  const [contenido, setContenido] = useState<ContenidoSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -109,6 +119,7 @@ export function App({ container }: Props) {
     if (isCajaSubtab(hash.sub)) setCajaSubtab(hash.sub);
     if (isAdquisicionSubtab(hash.sub)) setAdquisicionSubtab(hash.sub);
     if (isEntregaSubtab(hash.sub)) setEntregaSubtab(hash.sub);
+    if (isContenidoSubtab(hash.sub)) setContenidoSubtab(hash.sub);
     void (async () => {
       setLoading(true);
       const listed = await listReportingMonths(container.cajaVentas);
@@ -189,7 +200,32 @@ export function App({ container }: Props) {
     })();
   }, [access, container, mainTab, ready]);
 
-  const hashSubtab = mainTab === "adquisicion" ? adquisicionSubtab : mainTab === "entrega" ? entregaSubtab : cajaSubtab;
+  useEffect(() => {
+    if (access?.status !== "authorized" || !ready || mainTab !== "contenido") {
+      return;
+    }
+    void (async () => {
+      setLoading(true);
+      setDataError(null);
+      const loaded = await loadContenido(container.contenido);
+      if (!loaded.ok) {
+        setDataError(loaded.error.message);
+        setContenido(null);
+      } else {
+        setContenido(loaded.value);
+      }
+      setLoading(false);
+    })();
+  }, [access, container, mainTab, ready]);
+
+  const hashSubtab =
+    mainTab === "adquisicion"
+      ? adquisicionSubtab
+      : mainTab === "entrega"
+        ? entregaSubtab
+        : mainTab === "contenido"
+          ? contenidoSubtab
+          : cajaSubtab;
 
   useEffect(() => {
     if (!ready) return;
@@ -225,6 +261,7 @@ export function App({ container }: Props) {
     setSnapshot(null);
     setAdquisicion(null);
     setEntrega(null);
+    setContenido(null);
     setEntregaClientId(null);
     await refreshAccess();
   }
@@ -247,6 +284,7 @@ export function App({ container }: Props) {
   const showCaja = mainTab === "caja";
   const showAdquisicion = mainTab === "adquisicion";
   const showEntrega = mainTab === "entrega";
+  const showContenido = mainTab === "contenido";
 
   return (
     <EvoShell
@@ -289,6 +327,19 @@ export function App({ container }: Props) {
                   setEntregaSubtab(tab.id);
                   setEntregaClientId(null);
                 }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+        ) : showContenido ? (
+          <nav className="subtabs">
+            {CONTENIDO_SUBTAB_ITEMS.map((tab) => (
+              <button
+                key={tab.id}
+                className={`subtab ${contenidoSubtab === tab.id ? "on" : ""}`}
+                type="button"
+                onClick={() => setContenidoSubtab(tab.id)}
               >
                 {tab.label}
               </button>
@@ -349,6 +400,21 @@ export function App({ container }: Props) {
             subtab={adquisicionSubtab}
             repository={container.adquisicion}
             onSnapshotChange={setAdquisicion}
+          />
+        ) : (
+          <div className="state-card"><h1>Sin datos</h1></div>
+        )
+      ) : showContenido ? (
+        loading ? (
+          <div className="state-card"><h1>Cargando contenido…</h1></div>
+        ) : dataError ? (
+          <div className="state-card"><h1>No se pudieron cargar los datos</h1><p>{dataError}</p></div>
+        ) : contenido ? (
+          <ContenidoPage
+            snapshot={contenido}
+            subtab={contenidoSubtab}
+            repository={container.contenido}
+            onSnapshotChange={setContenido}
           />
         ) : (
           <div className="state-card"><h1>Sin datos</h1></div>

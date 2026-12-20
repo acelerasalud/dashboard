@@ -36,6 +36,11 @@ export type DashboardAiSnapshot = {
     readonly clients: QuerySlice;
     readonly alerts: QuerySlice;
   };
+  readonly contenido: {
+    readonly calendarSummary: QuerySlice;
+    readonly botCreations: QuerySlice;
+    readonly fathomIdeas: QuerySlice;
+  };
   readonly clientDetails: readonly ClientDetailSlice[];
 };
 
@@ -205,6 +210,11 @@ export function buildDashboardContextBlock(snapshot: DashboardAiSnapshot): strin
       ...snapshot.entrega.alerts,
       data: snapshot.entrega.alerts.ok ? compactOpenAlerts(snapshot.entrega.alerts.data) : snapshot.entrega.alerts.data,
     }),
+    "",
+    "## Contenido",
+    formatSlice(snapshot.contenido.calendarSummary),
+    formatSlice(snapshot.contenido.botCreations),
+    formatSlice(snapshot.contenido.fathomIdeas),
   ];
 
   if (snapshot.clientDetails.length > 0) {
