@@ -205,6 +205,15 @@ export function App({ container }: Props) {
     [currency, month],
   );
   const rangeLabel = snapshot?.rangeLabel ?? formatRangeLabel(range);
+  const activeClientName =
+    entregaClientId && entrega
+      ? (entrega.clients.find((client) => client.id === entregaClientId)?.clientName ?? null)
+      : null;
+
+  async function getAccessToken(): Promise<string | null> {
+    const token = await container.auth.getAccessToken();
+    return token.ok ? token.value : null;
+  }
 
   function changeCurrency(next: Currency) {
     setCurrency(next);
@@ -291,6 +300,9 @@ export function App({ container }: Props) {
       onCurrencyChange={changeCurrency}
       onMainTabChange={setMainTab}
       onSignOut={() => void signOut()}
+      getAccessToken={getAccessToken}
+      activeClientId={entregaClientId}
+      activeClientName={activeClientName}
     >
       {showCaja ? (
         loading ? (

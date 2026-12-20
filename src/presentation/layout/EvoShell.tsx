@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DashboardAiChat } from "../../components/DashboardAiChat";
 import type { Currency } from "../../domain/caja-ventas/currency";
 import type { DateRange } from "../../domain/caja-ventas/dateRange";
 import type { DashboardUser, ReportingMonth } from "../../domain/caja-ventas/entities";
@@ -28,6 +29,9 @@ type Props = {
   onCurrencyChange: (currency: Currency) => void;
   onMainTabChange: (tab: MainTabId) => void;
   onSignOut: () => void;
+  getAccessToken: () => Promise<string | null>;
+  activeClientId?: string | null;
+  activeClientName?: string | null;
   children: ReactNode;
 };
 
@@ -43,6 +47,9 @@ export function EvoShell({
   onCurrencyChange,
   onMainTabChange,
   onSignOut,
+  getAccessToken,
+  activeClientId,
+  activeClientName,
   children,
 }: Props) {
   return (
@@ -87,6 +94,12 @@ export function EvoShell({
         <span><b>EVO</b> Evoluciona</span>
         <span>Mejores profesionales | Más vidas</span>
       </footer>
+      <DashboardAiChat
+        getAccessToken={getAccessToken}
+        activeTab={mainTab}
+        activeClientId={activeClientId}
+        activeClientName={activeClientName}
+      />
     </div>
   );
 }

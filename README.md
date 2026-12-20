@@ -21,7 +21,9 @@ npm run build
 
 ## Arquitectura
 
-Ver `docs/adr/0001-arquitectura-dashboard-evo.md`, `docs/adr/0002-cohort-accounting-and-kpi-order.md`, `docs/adr/0003-calls-cac-and-calendar-range.md`, `docs/adr/0004-closers-and-acquisition.md`, `docs/adr/0005-control-de-entrega.md` y `docs/environment-manifest.md`.
+Ver `docs/adr/0001-arquitectura-dashboard-evo.md`, `docs/adr/0002-cohort-accounting-and-kpi-order.md`, `docs/adr/0003-calls-cac-and-calendar-range.md`, `docs/adr/0004-closers-and-acquisition.md`, `docs/adr/0005-control-de-entrega.md`, `docs/adr/0006-mini-chat-ia-claude.md` y `docs/environment-manifest.md`.
+
+El mini chat flotante `IA · Claude` consulta `POST /api/dashboard-ai-chat`. Esa Netlify Function lee Supabase con el JWT del usuario (RLS) y llama a Claude solo en runtime, a través de Netlify AI Gateway o de `ANTHROPIC_API_KEY`.
 
 La ficha de Control de entrega muestra la hoja de métricas en vista mensual (`v_delivery_client_monthly_metrics`) o semanal (`delivery_client_weekly_metrics`), con ticket de referencia de 500 € cuando no consta el ticket real.
 
