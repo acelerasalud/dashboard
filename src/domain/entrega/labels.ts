@@ -40,6 +40,13 @@ export function isAlertStatus(value: string): value is AlertStatus {
   return value === "abierta" || value === "en_curso" || value === "resuelta";
 }
 
+export function auditRequestStatusLabel(status: string): string {
+  if (status === "pendiente") return "Pendiente";
+  if (status === "enviada") return "Enviada";
+  if (status === "completada") return "Completada";
+  return status;
+}
+
 export function salesSourceLabel(source: string): string {
   if (source === "victorias") return "#victorias";
   if (source === "slack_privado") return "Slack privado";

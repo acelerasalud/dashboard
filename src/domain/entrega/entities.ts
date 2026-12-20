@@ -45,6 +45,49 @@ export type EntregaSubtab = (typeof ENTREGA_SUBTABS)[number];
 export const WEEK_RANGE_PRESETS = ["last4", "last8", "all", "custom"] as const;
 export type WeekRangePreset = (typeof WEEK_RANGE_PRESETS)[number];
 
+export const METRICS_GRANULARITIES = ["month", "week"] as const;
+export type MetricsGranularity = (typeof METRICS_GRANULARITIES)[number];
+
+export const DEFAULT_REFERENCE_TICKET_EUR = 500;
+
+export const CLIENT_SHEET_METRIC_KEYS = [
+  "inversion_eur",
+  "nuevos_seguidores",
+  "coste_seguidor",
+  "pct_visita_seguidor",
+  "ofertas_llamada",
+  "tasa_oferta",
+  "ofertas_aceptadas",
+  "tasa_aceptacion",
+  "llamadas",
+  "cpll_relativo",
+  "ventas",
+  "tasa_cierre",
+  "cac_relativo",
+] as const;
+export type ClientSheetMetricKey = (typeof CLIENT_SHEET_METRIC_KEYS)[number];
+
+export const CLIENT_SHEET_COLUMNS: readonly {
+  readonly key: ClientSheetMetricKey;
+  readonly label: string;
+  readonly unit: "eur" | "count" | "pct";
+  readonly semaphore: boolean;
+}[] = [
+  { key: "inversion_eur", label: "Inversión", unit: "eur", semaphore: false },
+  { key: "nuevos_seguidores", label: "Seguidores", unit: "count", semaphore: false },
+  { key: "coste_seguidor", label: "Coste / seg.", unit: "eur", semaphore: true },
+  { key: "pct_visita_seguidor", label: "% Visita → Seg.", unit: "pct", semaphore: true },
+  { key: "ofertas_llamada", label: "Ofertas lanzadas", unit: "count", semaphore: false },
+  { key: "tasa_oferta", label: "Tasa oferta", unit: "pct", semaphore: true },
+  { key: "ofertas_aceptadas", label: "Ofertas aceptadas", unit: "count", semaphore: false },
+  { key: "tasa_aceptacion", label: "Tasa aceptación", unit: "pct", semaphore: true },
+  { key: "llamadas", label: "Llamadas", unit: "count", semaphore: false },
+  { key: "cpll_relativo", label: "CPLL relativo", unit: "pct", semaphore: true },
+  { key: "ventas", label: "Ventas", unit: "count", semaphore: false },
+  { key: "tasa_cierre", label: "Tasa cierre", unit: "pct", semaphore: true },
+  { key: "cac_relativo", label: "CAC relativo", unit: "pct", semaphore: true },
+];
+
 export type DeliveryMentorSummary = {
   readonly mentorCode: string;
   readonly mentorName: string;
@@ -153,6 +196,19 @@ export type ClientWeeklyMetrics = {
   readonly metrics: WeeklyMetricValues;
   readonly statuses: WeeklyMetricStatuses;
   readonly notes: string | null;
+  readonly ticketEur: number | null;
+  readonly ticketIsDefault: boolean;
+};
+
+export type ClientMonthlyMetrics = {
+  readonly clientId: string;
+  readonly monthKey: string;
+  readonly monthStart: string;
+  readonly weeksCount: number;
+  readonly ticketEur: number | null;
+  readonly ticketIsDefault: boolean;
+  readonly metrics: WeeklyMetricValues;
+  readonly statuses: WeeklyMetricStatuses;
 };
 
 export type ClientDecision = {
@@ -178,6 +234,7 @@ export type AuditRequest = {
 export type DeliveryClientDetail = {
   readonly client: DeliveryClient;
   readonly weeks: readonly ClientWeeklyMetrics[];
+  readonly months: readonly ClientMonthlyMetrics[];
   readonly decisions: readonly ClientDecision[];
   readonly alerts: readonly DeliveryAlert[];
   readonly auditRequests: readonly AuditRequest[];

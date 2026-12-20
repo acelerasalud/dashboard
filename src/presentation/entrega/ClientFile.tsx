@@ -1,29 +1,18 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { formatNumberEs } from "../../domain/caja-ventas/formatters";
 import type { EntregaRepository } from "../../application/entrega/ports";
 import { prepareEntregoAudit, requestEntregoAudit } from "../../application/entrega/requestAudit";
+import type { DeliveryClientDetail } from "../../domain/entrega/entities";
+import { ENTREGO_BOT, RASTREO_METRICAS_BOT } from "../../domain/entrega/audit";
 import {
-  PROTOCOL5_METRIC_KEYS,
-  WEEK_RANGE_PRESETS,
-  type DeliveryClientDetail,
-  type WeekRangePreset,
-} from "../../domain/entrega/entities";
-import {
+  auditRequestStatusLabel,
   deliveryStatusLabel,
   deliveryStatusTone,
   salesSourceLabel,
 } from "../../domain/entrega/labels";
-import { SEMAPHORE_LEGEND, resolveMetricStatus } from "../../domain/entrega/semaphore";
-import { filterWeeksByRange, isValidOptionalRange, rangeForPreset } from "../../domain/entrega/weekRange";
 import { StatusBadge } from "../shared/StatusBadge";
-import { formatDateTimeEs, formatIsoDayEs, formatMetricValue } from "./format";
-
-const PRESET_LABELS: Record<WeekRangePreset, string> = {
-  last4: "Últimas 4 semanas",
-  last8: "Últimas 8 semanas",
-  all: "Todo",
-  custom: "Rango personalizado",
-};
+import { ClientMetricsCard } from "./ClientMetricsCard";
+import { formatDateTimeEs, formatIsoDayEs } from "./format";
 
 type Props = {
   detail: DeliveryClientDetail;
@@ -34,23 +23,15 @@ type Props = {
 };
 
 export function ClientFile({ detail, requestedBy, repository, onClose, onDetailChange }: Props) {
-  const [preset, setPreset] = useState<WeekRangePreset>("last8");
-  const [customStart, setCustomStart] = useState("");
-  const [customEnd, setCustomEnd] = useState("");
   const [auditError, setAuditError] = useState<string | null>(null);
   const [auditOk, setAuditOk] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const client = detail.client;
-  const range = rangeForPreset(preset, detail.weeks, {
-    start: customStart || null,
-    end: customEnd || null,
-  });
-  const weeks = useMemo(() => filterWeeksByRange(detail.weeks, range), [detail.weeks, range]);
-  const benchmarks = detail.benchmarks;
-  const metricKeys = PROTOCOL5_METRIC_KEYS.filter((key) => benchmarks.some((item) => item.metricKey === key));
   const latestWeek = detail.weeks[0] ?? null;
+  const entregoRequests = detail.auditRequests.filter((request) => request.targetBot === ENTREGO_BOT);
+  const trackingRequests = detail.auditRequests.filter((request) => request.targetBot === RASTREO_METRICAS_BOT);
   const prepared = prepareEntregoAudit({
     client,
     latestWeek,
@@ -142,86 +123,12 @@ export function ClientFile({ detail, requestedBy, repository, onClose, onDetailC
         </div>
       </div>
 
-      <div className="card">
-        <div className="ch">
-          <div>
-            <h3>Métricas semana a semana</h3>
-            <div className="sub">Semáforo de 4 colores del Protocolo 5 EVO</div>
-          </div>
-        </div>
-        <div className="legend semaphore-legend">
-          {SEMAPHORE_LEGEND.map((item) => (
-            <span key={item.color}>
-              <i className={`sem-${item.color}`} />
-              {item.label}: {item.hint}
-            </span>
-          ))}
-        </div>
-        <div className="filter-row">
-          {WEEK_RANGE_PRESETS.map((item) => (
-            <button key={item} type="button" className={`wk ${preset === item ? "on" : ""}`} onClick={() => setPreset(item)}>
-              {PRESET_LABELS[item]}
-            </button>
-          ))}
-        </div>
-        {preset === "custom" ? (
-          <div className="custom-range">
-            <label>
-              Desde
-              <input type="date" value={customStart} onChange={(event) => setCustomStart(event.target.value)} />
-            </label>
-            <label>
-              Hasta
-              <input type="date" value={customEnd} onChange={(event) => setCustomEnd(event.target.value)} />
-            </label>
-            {!isValidOptionalRange(customStart || null, customEnd || null) ? (
-              <span className="alert">El rango desde/hasta no es válido.</span>
-            ) : null}
-          </div>
-        ) : null}
-
-        {detail.weeks.length === 0 ? (
-          <div className="empty">
-            Este alumno todavía no tiene hoja de métricas sincronizada. No se muestran datos inventados.
-          </div>
-        ) : weeks.length === 0 ? (
-          <div className="empty">No hay semanas de métricas en el rango seleccionado.</div>
-        ) : (
-          <div className="tw">
-            <table className="metrics-table">
-              <thead>
-                <tr>
-                  <th>Semana</th>
-                  {metricKeys.map((key) => (
-                    <th key={key}>{benchmarks.find((item) => item.metricKey === key)?.metricLabel ?? key}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {weeks.map((week) => (
-                  <tr key={week.id}>
-                    <td>
-                      <span className="nm">{week.weekLabel}</span>
-                      <span className="xs">{formatIsoDayEs(week.weekStart)}</span>
-                    </td>
-                    {metricKeys.map((key) => {
-                      const color = resolveMetricStatus(key, week.metrics, week.statuses, benchmarks);
-                      const benchmark = benchmarks.find((item) => item.metricKey === key);
-                      return (
-                        <td key={key}>
-                          <span className={`sem-cell ${color ? `sem-${color}` : "sem-empty"}`}>
-                            {formatMetricValue(week.metrics[key] ?? null, benchmark)}
-                          </span>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <ClientMetricsCard
+        detail={detail}
+        requestedBy={requestedBy}
+        repository={repository}
+        onDetailChange={onDetailChange}
+      />
 
       <div className="card">
         <div className="ch">
@@ -270,21 +177,42 @@ export function ClientFile({ detail, requestedBy, repository, onClose, onDetailC
         {auditError ? <div className="alert">{auditError}</div> : null}
         {auditOk ? <div className="okmsg">{auditOk}</div> : null}
         {copyState ? <div className="okmsg">{copyState}</div> : null}
-        {detail.auditRequests.length === 0 ? (
-          <div className="empty">Aún no hay solicitudes de auditoría para este alumno.</div>
+        {entregoRequests.length === 0 ? (
+          <div className="empty">Aún no hay solicitudes de auditoría ENTREGO para este alumno.</div>
         ) : (
           <ul className="audit-history">
-            {detail.auditRequests.map((request) => (
+            {entregoRequests.map((request) => (
               <li key={request.id}>
                 <b>{formatDateTimeEs(request.requestedAt)}</b>
                 <span>
-                  {request.requestedBy} · {request.targetBot} · {request.status}
+                  {request.requestedBy} · {request.targetBot} · {auditRequestStatusLabel(request.status)}
                 </span>
               </li>
             ))}
           </ul>
         )}
       </div>
+
+      {trackingRequests.length > 0 ? (
+        <div className="card">
+          <div className="ch">
+            <div>
+              <h3>Rastreo de métricas</h3>
+              <div className="sub">Solicitudes a Grok Bot para localizar el Drive en Slack</div>
+            </div>
+          </div>
+          <ul className="audit-history">
+            {trackingRequests.map((request) => (
+              <li key={request.id}>
+                <b>{formatDateTimeEs(request.requestedAt)}</b>
+                <span>
+                  {request.requestedBy} · {request.targetBot} · {auditRequestStatusLabel(request.status)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }

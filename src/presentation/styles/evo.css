@@ -528,7 +528,71 @@ footer.ftr b { color: var(--white); font-weight: 700; }
 .audit-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .audit-history { list-style: none; margin-top: 12px; }
 .audit-history li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line2); }
-.metrics-table { min-width: 980px; }
+.granularity-switch { display: flex; flex-wrap: wrap; gap: 8px; }
+.ticket-chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 10px;
+  color: var(--teal2);
+  font-size: 11px;
+  font-weight: 700;
+}
+.metrics-sheet {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  margin: 12px 0 0;
+  padding: 0 0 6px;
+}
+.metrics-table {
+  min-width: 1280px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.metrics-table th.sticky-col,
+.metrics-table td.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  width: 168px;
+  min-width: 168px;
+  max-width: 168px;
+  background: #0f2326;
+  box-shadow: 10px 0 0 #0f2326, 16px 0 16px -10px rgba(0, 0, 0, 0.75);
+}
+.metrics-table thead th.sticky-col { z-index: 5; }
+.metrics-table tbody tr:not(.gh):not(.st):not(.tot):hover td.sticky-col {
+  background: #12282b;
+  box-shadow: 10px 0 0 #12282b, 16px 0 16px -10px rgba(0, 0, 0, 0.75);
+}
+.metrics-tracking {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(56, 224, 208, 0.06);
+}
+.metrics-tracking .btn.primary { margin-top: 10px; }
+.metrics-tracking-status { margin-top: 10px; font-size: 12.5px; color: var(--body); }
+.metrics-tracking-status b { color: var(--white); }
+.metrics-table .metric-plain {
+  font-variant-numeric: tabular-nums;
+  color: var(--white);
+  font-weight: 600;
+}
+.week-badge {
+  display: inline-block;
+  margin-top: 4px;
+  margin-left: 6px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+}
 
 @media (max-width: 1000px) {
   .kpis, .kpis-3, .kpis-5, .kpis-6, .acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
