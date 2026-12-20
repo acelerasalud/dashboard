@@ -29,6 +29,8 @@ En cada pregunta se cargan en paralelo, con `Promise.allSettled`:
 - Caja y ventas: `v_cerrado_cohort_monthly`, `v_funnel_cohort_monthly`, `v_closers_performance_monthly`
 - Adquisición: `v_acquisition_summary` y resúmenes de `v_acquisition_zerochats` y `v_acquisition_call_followups`
 - Entrega: `v_delivery_global_summary`, `v_delivery_mentor_summary`, campos clave de `v_delivery_clients` y alertas abiertas/en curso de `v_delivery_alerts`
+- Contenido: `v_content_calendar_summary` y las últimas creaciones e ideas
+- Conocimientos: `v_knowledge_summary` y una selección de `v_knowledge_resources` (destacados, libros, coincidencias con la pregunta e informes recientes)
 
 Si llega `activeContext.clientId` o la pregunta menciona hasta 3 alumnos (match sin mayúsculas ni tildes), se añaden `v_delivery_client_monthly_metrics`, las últimas 12 semanas de `delivery_client_weekly_metrics` y `delivery_client_decisions`.
 

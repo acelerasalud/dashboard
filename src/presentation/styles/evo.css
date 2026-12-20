@@ -805,8 +805,85 @@ footer.ftr b { color: var(--white); font-weight: 700; }
 .winner-core .secondary b { font-size: 20px; color: var(--teal2); }
 .winner-quiet { margin-top: 8px; color: var(--muted); font-size: 12px; }
 
+.kpis-4-conocimientos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kpis-4-conocimientos .kpi .kv { white-space: normal; font-size: clamp(20px, 2vw, 28px); }
+.knowledge-board { margin-top: 18px; }
+.knowledge-cats { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.knowledge-search { flex: 1 1 240px; }
+.knowledge-search input { width: 100%; min-width: 0; }
+.knowledge-list { display: grid; gap: 10px; }
+.knowledge-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  align-items: start;
+  background: var(--block);
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.knowledge-row.featured { border-color: rgba(56, 224, 208, 0.45); box-shadow: inset 3px 0 0 var(--teal); }
+.knowledge-row-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.knowledge-row h4 { color: var(--white); font-family: var(--fh); font-size: 15px; margin: 8px 0 4px; line-height: 1.35; }
+.knowledge-meta { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 12.5px; }
+.knowledge-summary {
+  margin-top: 8px;
+  color: var(--body);
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.knowledge-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.knowledge-featured {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--teal);
+  font-weight: 700;
+}
+.knowledge-row-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.knowledge-row-actions .btn { text-align: center; text-decoration: none; }
+.knowledge-archive { color: var(--muted); }
+.knowledge-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 16px;
+  background: var(--block);
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+}
+.knowledge-form label { display: flex; flex-direction: column; gap: 6px; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.knowledge-form input, .knowledge-form textarea, .knowledge-form .sel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--white);
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-family: var(--fb);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 400;
+}
+.knowledge-form-wide { grid-column: 1 / -1; }
+.knowledge-form-actions { display: flex; justify-content: flex-end; }
+
 @media (max-width: 1000px) {
-  .kpis, .kpis-3, .kpis-5, .kpis-6, .kpis-4-contenido, .acts, .forecast-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpis, .kpis-3, .kpis-5, .kpis-6, .kpis-4-contenido, .kpis-4-conocimientos, .acts, .forecast-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .knowledge-row { grid-template-columns: 1fr; }
+  .knowledge-row-actions { flex-direction: row; }
   .closer-grid { grid-template-columns: 1fr; }
   .grid2, .grid2.eq { grid-template-columns: 1fr; }
   .winner-card { grid-template-columns: 28px 64px 1fr; }
@@ -817,7 +894,8 @@ footer.ftr b { color: var(--white); font-weight: 700; }
   .wrap { padding: 0 16px 30px; }
   header.top { margin: 0 -16px; padding: 12px 16px 0; }
   .micro { display: none; }
-  .kpis, .kpis-3, .kpis-5, .kpis-6, .kpis-4-contenido, .acts, .closer-grid, .forecast-grid { grid-template-columns: 1fr; gap: 10px; }
+  .kpis, .kpis-3, .kpis-5, .kpis-6, .kpis-4-contenido, .kpis-4-conocimientos, .acts, .closer-grid, .forecast-grid { grid-template-columns: 1fr; gap: 10px; }
+  .knowledge-form { grid-template-columns: 1fr; }
   .winner-card, .winner-core { grid-template-columns: 1fr; }
   .content-cal-grid { gap: 4px; }
   .content-cal-day { min-height: 72px; padding: 4px; }

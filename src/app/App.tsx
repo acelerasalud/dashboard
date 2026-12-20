@@ -9,6 +9,8 @@ import { loadEntrega } from "../application/entrega/loadEntrega";
 import type { EntregaSnapshot } from "../application/entrega/dtos";
 import { loadContenido } from "../application/contenido/loadContenido";
 import type { ContenidoSnapshot } from "../application/contenido/dtos";
+import { loadConocimientos } from "../application/conocimientos/loadConocimientos";
+import type { ConocimientosSnapshot } from "../application/conocimientos/dtos";
 import type { AppContainer } from "../composition/container";
 import { resolveFxEurUsd, type Currency } from "../domain/caja-ventas/currency";
 import {
@@ -34,6 +36,7 @@ import { CAJA_SUBTABS, CajaVentasPage } from "../presentation/caja-ventas/CajaVe
 import { ADQUISICION_SUBTAB_ITEMS, AdquisicionPage } from "../presentation/adquisicion/AdquisicionPage";
 import { ENTREGA_SUBTAB_ITEMS, EntregaPage } from "../presentation/entrega/EntregaPage";
 import { CONTENIDO_SUBTAB_ITEMS, ContenidoPage } from "../presentation/contenido/ContenidoPage";
+import { ConocimientosPage } from "../presentation/conocimientos/ConocimientosPage";
 import { ComingSoonPage } from "../presentation/coming-soon/ComingSoonPage";
 import { EvoShell, MAIN_TABS, type MainTabId } from "../presentation/layout/EvoShell";
 
@@ -88,6 +91,7 @@ export function App({ container }: Props) {
   const [adquisicion, setAdquisicion] = useState<AdquisicionSnapshot | null>(null);
   const [entrega, setEntrega] = useState<EntregaSnapshot | null>(null);
   const [contenido, setContenido] = useState<ContenidoSnapshot | null>(null);
+  const [conocimientos, setConocimientos] = useState<ConocimientosSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -218,6 +222,24 @@ export function App({ container }: Props) {
     })();
   }, [access, container, mainTab, ready]);
 
+  useEffect(() => {
+    if (access?.status !== "authorized" || !ready || mainTab !== "conocimientos") {
+      return;
+    }
+    void (async () => {
+      setLoading(true);
+      setDataError(null);
+      const loaded = await loadConocimientos(container.conocimientos);
+      if (!loaded.ok) {
+        setDataError(loaded.error.message);
+        setConocimientos(null);
+      } else {
+        setConocimientos(loaded.value);
+      }
+      setLoading(false);
+    })();
+  }, [access, container, mainTab, ready]);
+
   const hashSubtab =
     mainTab === "adquisicion"
       ? adquisicionSubtab
@@ -225,7 +247,9 @@ export function App({ container }: Props) {
         ? entregaSubtab
         : mainTab === "contenido"
           ? contenidoSubtab
-          : cajaSubtab;
+          : mainTab === "conocimientos"
+            ? "lista"
+            : cajaSubtab;
 
   useEffect(() => {
     if (!ready) return;
@@ -262,6 +286,7 @@ export function App({ container }: Props) {
     setAdquisicion(null);
     setEntrega(null);
     setContenido(null);
+    setConocimientos(null);
     setEntregaClientId(null);
     await refreshAccess();
   }
@@ -285,6 +310,7 @@ export function App({ container }: Props) {
   const showAdquisicion = mainTab === "adquisicion";
   const showEntrega = mainTab === "entrega";
   const showContenido = mainTab === "contenido";
+  const showConocimientos = mainTab === "conocimientos";
 
   return (
     <EvoShell
@@ -415,6 +441,20 @@ export function App({ container }: Props) {
             subtab={contenidoSubtab}
             repository={container.contenido}
             onSnapshotChange={setContenido}
+          />
+        ) : (
+          <div className="state-card"><h1>Sin datos</h1></div>
+        )
+      ) : showConocimientos ? (
+        loading ? (
+          <div className="state-card"><h1>Cargando conocimientos…</h1></div>
+        ) : dataError ? (
+          <div className="state-card"><h1>No se pudieron cargar los datos</h1><p>{dataError}</p></div>
+        ) : conocimientos ? (
+          <ConocimientosPage
+            snapshot={conocimientos}
+            repository={container.conocimientos}
+            onSnapshotChange={setConocimientos}
           />
         ) : (
           <div className="state-card"><h1>Sin datos</h1></div>

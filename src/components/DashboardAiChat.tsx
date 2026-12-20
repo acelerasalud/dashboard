@@ -42,8 +42,11 @@ export function DashboardAiChat({
     if (activeClientName) {
       items.unshift(`Analiza a ${activeClientName}`);
     }
+    if (activeTab === "conocimientos") {
+      items.unshift("Pásame el enlace del último informe semanal");
+    }
     return items;
-  }, [activeClientName]);
+  }, [activeClientName, activeTab]);
 
   useEffect(() => {
     if (!open) {
