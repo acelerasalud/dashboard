@@ -4,9 +4,13 @@ import type {
   BalanceSummary,
   BalanceWeeklyRow,
   CashAtrasadoRow,
+  CerradoCohortMonthly,
+  CerradoCohortWeekly,
   CerradoKpiRow,
   CerradoRow,
   Closer,
+  FunnelCohortMonthly,
+  FunnelCohortWeekly,
   FunnelMixRow,
   FunnelOperation,
   FunnelPerformanceRow,
@@ -23,6 +27,10 @@ export type CajaVentasSnapshot = {
   readonly closers: readonly Closer[];
   readonly cerradoKpis: readonly CerradoKpiRow[];
   readonly cerradoRows: readonly CerradoRow[];
+  readonly cerradoCohortMonthly: CerradoCohortMonthly | null;
+  readonly cerradoCohortWeekly: readonly CerradoCohortWeekly[];
+  readonly funnelCohortMonthly: readonly FunnelCohortMonthly[];
+  readonly funnelCohortWeekly: readonly FunnelCohortWeekly[];
   readonly funnelPerformance: readonly FunnelPerformanceRow[];
   readonly funnelOperations: readonly FunnelOperation[];
   readonly metaAds: readonly MetaAdsWeek[];

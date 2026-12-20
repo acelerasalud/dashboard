@@ -35,6 +35,16 @@ export function computeRoas(cashNew: number, adSpend: number): number | null {
   return Math.round((cashNew / adSpend) * 100) / 100;
 }
 
+/** ROAS facturado = facturado / inversión. Adimensional; no depende de la divisa. */
+export function computeRoasFacturado(facturado: number, inversion: number): number | null {
+  return computeRoas(facturado, inversion);
+}
+
+/** Cash Collected ROAS = recolectado de lo facturado / inversión. Nunca incluye recibido de anteriores. */
+export function computeCashCollectedRoas(recolectadoDeLoFacturado: number, inversion: number): number | null {
+  return computeRoas(recolectadoDeLoFacturado, inversion);
+}
+
 export function splitCash(cashNew: number, cashDelayed: number): CashSplit {
   return {
     cashNew,
@@ -144,12 +154,24 @@ export function cerradoWeekSubtotal(rows: readonly CerradoRow[]): {
   excelReceivedEur: number;
   realReceivedEur: number;
   billedEur: number;
+  billedUsd: number;
+  cohortCollectedEur: number;
+  cohortCollectedUsd: number;
+  collectedLaterMonthsEur: number;
+  collectedLaterMonthsUsd: number;
+  cohortPendingEur: number;
 } {
   return {
     count: rows.length,
     excelReceivedEur: sumBy(rows, (row) => row.excelReceivedEur),
     realReceivedEur: sumBy(rows, (row) => row.realReceivedEur),
     billedEur: sumBy(rows, (row) => row.billedEur),
+    billedUsd: sumBy(rows, (row) => row.billedUsd),
+    cohortCollectedEur: sumBy(rows, (row) => row.cohortCollectedEur),
+    cohortCollectedUsd: sumBy(rows, (row) => row.cohortCollectedUsd),
+    collectedLaterMonthsEur: sumBy(rows, (row) => row.collectedLaterMonthsEur),
+    collectedLaterMonthsUsd: sumBy(rows, (row) => row.collectedLaterMonthsUsd),
+    cohortPendingEur: sumBy(rows, (row) => row.cohortPendingEur),
   };
 }
 

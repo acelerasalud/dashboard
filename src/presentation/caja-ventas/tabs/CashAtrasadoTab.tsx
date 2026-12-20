@@ -1,6 +1,6 @@
 import type { CajaVentasSnapshot } from "../../../application/caja-ventas/dtos";
 import type { WeekFilter } from "../../../domain/caja-ventas/entities";
-import { formatEur, formatFunnelLabel, formatNumberEs, formatPercent, formatUsd } from "../../../domain/caja-ventas/formatters";
+import { formatFunnelLabel, formatMoney, formatNumberEs, formatPercent } from "../../../domain/caja-ventas/formatters";
 import { cashAtrasadoTotals, filterByWeek, sumBy } from "../../../domain/caja-ventas/rules";
 import { BarChart } from "../../shared/BarChart";
 import { GroupedTable } from "../../shared/GroupedTable";
@@ -10,6 +10,7 @@ import { Notes } from "../../shared/Notes";
 import { SectionHead } from "../../shared/SectionHead";
 import { FunnelPill } from "../../shared/StatusBadge";
 import { closerName, formatIsoDay, groupLabel, notesFor, weekLabel } from "../helpers";
+import { amountPair, displayPair, type MoneyView } from "../money";
 
 const FUNNEL_COLORS: Record<string, string> = {
   backend: "#c3b3ff",
@@ -18,7 +19,15 @@ const FUNNEL_COLORS: Record<string, string> = {
   vsl: "#8fb8ff",
 };
 
-export function CashAtrasadoTab({ snapshot, week }: { snapshot: CajaVentasSnapshot; week: WeekFilter }) {
+export function CashAtrasadoTab({
+  snapshot,
+  week,
+  money,
+}: {
+  snapshot: CajaVentasSnapshot;
+  week: WeekFilter;
+  money: MoneyView;
+}) {
   const rows = snapshot.cashAtrasado;
   const visible = filterByWeek(rows, week);
   const monthTotals = cashAtrasadoTotals(rows);
@@ -27,11 +36,18 @@ export function CashAtrasadoTab({ snapshot, week }: { snapshot: CajaVentasSnapsh
   const weight = monthCash > 0 ? (monthTotals.usd / monthCash) * 100 : 0;
   const chartWeeks = ["S1", "S2", "S3", "S4"] as const;
   const label = weekLabel(snapshot, week);
-  const funnelTotals = (["backend", "webinar", "social", "vsl"] as const).map((funnel) => ({
-    funnel,
-    eur: sumBy(visible.filter((row) => row.funnel === funnel), (row) => row.amountEur),
-  }));
-  const maxFunnel = Math.max(...funnelTotals.map((item) => item.eur), 1);
+  const funnelTotals = (["backend", "webinar", "social", "vsl"] as const).map((funnel) => {
+    const group = visible.filter((row) => row.funnel === funnel);
+    return {
+      funnel,
+      amount: amountPair(
+        money,
+        sumBy(group, (row) => row.amountEur),
+        sumBy(group, (row) => row.amountUsd),
+      ),
+    };
+  });
+  const maxFunnel = Math.max(...funnelTotals.map((item) => item.amount), 1);
 
   return (
     <div className="fade">
@@ -47,8 +63,8 @@ export function CashAtrasadoTab({ snapshot, week }: { snapshot: CajaVentasSnapsh
           <>
             <KpiCard
               label="Total cash atrasado"
-              value={formatEur(monthTotals.eur)}
-              subtitle={`${formatUsd(monthTotals.usd)} · ${formatPercent(weight, 1)} del cash del mes`}
+              value={displayPair(money, monthTotals.eur, monthTotals.usd)}
+              subtitle={`${formatPercent(weight, 1)} del cash del mes`}
               tone="teal"
             />
             {(["S1", "S2", "S3"] as const).map((code) => {
@@ -57,17 +73,16 @@ export function CashAtrasadoTab({ snapshot, week }: { snapshot: CajaVentasSnapsh
                 <KpiCard
                   key={code}
                   label={`${code} · ${totals.payments} cobros`}
-                  value={formatEur(totals.eur)}
-                  subtitle={formatUsd(totals.usd)}
+                  value={displayPair(money, totals.eur, totals.usd)}
                 />
               );
             })}
           </>
         ) : (
           <>
-            <KpiCard label="Cash atrasado" value={formatEur(weekTotals.eur)} subtitle={formatUsd(weekTotals.usd)} tone="teal" tag={week} />
+            <KpiCard label="Cash atrasado" value={displayPair(money, weekTotals.eur, weekTotals.usd)} tone="teal" tag={week} />
             <KpiCard label="Cobros" value={formatNumberEs(weekTotals.payments)} subtitle={`de ${monthTotals.payments} en el mes`} tag={week} />
-            <KpiCard label="Total mes" value={formatEur(monthTotals.eur)} subtitle={formatUsd(monthTotals.usd)} tag="mes" />
+            <KpiCard label="Total mes" value={displayPair(money, monthTotals.eur, monthTotals.usd)} tag="mes" />
             <KpiCard label="Peso en cash del mes" value={formatPercent(weight, 1)} subtitle={`${monthTotals.clients} clientes`} tag="mes" />
           </>
         )}
@@ -77,19 +92,21 @@ export function CashAtrasadoTab({ snapshot, week }: { snapshot: CajaVentasSnapsh
           <div className="ch">
             <div>
               <h3>Reparto semanal</h3>
-              <div className="sub">EUR · USD debajo</div>
+              <div className="sub">{money.currency}</div>
             </div>
           </div>
           <BarChart
             cats={[...chartWeeks]}
             series={[{
-              name: "EUR",
+              name: money.currency,
               color: "#5b7f95",
-              values: chartWeeks.map((code) => cashAtrasadoTotals(rows.filter((row) => row.weekCode === code)).eur),
+              values: chartWeeks.map((code) => {
+                const totals = cashAtrasadoTotals(rows.filter((row) => row.weekCode === code));
+                return amountPair(money, totals.eur, totals.usd);
+              }),
             }]}
             highlight={week === "all" ? null : week}
-            formatValue={(value) => `${formatNumberEs(value)} €`}
-            subtitle={(index) => [formatUsd(cashAtrasadoTotals(rows.filter((row) => row.weekCode === chartWeeks[index])).usd)]}
+            formatValue={(value) => formatMoney(value, money.currency, 0)}
             height={230}
           />
         </div>
@@ -97,7 +114,7 @@ export function CashAtrasadoTab({ snapshot, week }: { snapshot: CajaVentasSnapsh
           <div className="ch">
             <div>
               <h3>Reparto por embudo</h3>
-              <div className="sub">EUR · {label}</div>
+              <div className="sub">{money.currency} · {label}</div>
             </div>
           </div>
           <HorizontalBars
@@ -105,9 +122,9 @@ export function CashAtrasadoTab({ snapshot, week }: { snapshot: CajaVentasSnapsh
             items={funnelTotals.map((item) => ({
               key: item.funnel,
               label: formatFunnelLabel(item.funnel),
-              value: item.eur,
+              value: item.amount,
               color: FUNNEL_COLORS[item.funnel],
-              display: formatEur(item.eur),
+              display: formatMoney(item.amount, money.currency),
             }))}
           />
         </div>
@@ -150,16 +167,15 @@ export function CashAtrasadoTab({ snapshot, week }: { snapshot: CajaVentasSnapsh
             },
             { header: "Embudo", render: (row) => <FunnelPill funnel={row.funnel} label={formatFunnelLabel(row.funnel)} /> },
             { header: "Closer", render: (row) => closerName(snapshot, row.closerDisplay) },
-            { header: "EUR", align: "r", render: (row) => <b style={{ color: "#fff" }}>{formatEur(row.amountEur)}</b> },
-            { header: "USD", align: "r", render: (row) => formatNumberEs(row.amountUsd) },
+            { header: money.currency, align: "r", render: (row) => <b style={{ color: "#fff" }}>{displayPair(money, row.amountEur, row.amountUsd)}</b> },
           ]}
           subtotal={(group) => {
             const totals = cashAtrasadoTotals(group);
-            return ["", <><span className="lbl">Subtotal</span> · {totals.payments} cobros</>, "", "", "", "", formatEur(totals.eur), formatNumberEs(totals.usd)];
+            return ["", <><span className="lbl">Subtotal</span> · {totals.payments} cobros</>, "", "", "", "", displayPair(money, totals.eur, totals.usd)];
           }}
           total={
             week === "all"
-              ? () => ["", `Total · ${monthTotals.payments} cobros · ${monthTotals.clients} clientes`, "", "", "", "", formatEur(monthTotals.eur), formatNumberEs(monthTotals.usd)]
+              ? () => ["", `Total · ${monthTotals.payments} cobros · ${monthTotals.clients} clientes`, "", "", "", "", displayPair(money, monthTotals.eur, monthTotals.usd)]
               : undefined
           }
         />

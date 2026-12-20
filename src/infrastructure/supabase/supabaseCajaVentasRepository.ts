@@ -9,9 +9,13 @@ import {
   mapBalanceSummary,
   mapBalanceWeekly,
   mapCashAtrasado,
+  mapCerradoCohortMonthly,
+  mapCerradoCohortWeekly,
   mapCerradoKpi,
   mapCerradoRow,
   mapCloser,
+  mapFunnelCohortMonthly,
+  mapFunnelCohortWeekly,
   mapFunnelMix,
   mapFunnelOperation,
   mapFunnelPerformance,
@@ -50,6 +54,10 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       closers,
       cerradoKpis,
       cerradoRows,
+      cerradoCohortMonthly,
+      cerradoCohortWeekly,
+      funnelCohortMonthly,
+      funnelCohortWeekly,
       funnelPerformance,
       funnelOperations,
       metaAds,
@@ -66,7 +74,11 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       this.client.from("reporting_weeks").select("*").eq("month_key", monthKey).order("sort_order"),
       this.client.from("closers").select("code, display_name"),
       this.client.from("v_cerrado_kpis").select("*").eq("month_key", monthKey),
-      this.client.from("cerrado_reconciliations").select("*").eq("month_key", monthKey),
+      this.client.from("v_cerrado_sales_cohort").select("*").eq("month_key", monthKey),
+      this.client.from("v_cerrado_cohort_monthly").select("*").eq("month_key", monthKey).maybeSingle(),
+      this.client.from("v_cerrado_cohort_weekly").select("*").eq("month_key", monthKey).order("sort_order"),
+      this.client.from("v_funnel_cohort_monthly").select("*").eq("month_key", monthKey),
+      this.client.from("v_funnel_cohort_weekly").select("*").eq("month_key", monthKey).order("sort_order"),
       this.client.from("v_funnel_performance").select("*").eq("month_key", monthKey),
       this.client.from("funnel_operations").select("*").eq("month_key", monthKey),
       this.client.from("meta_ads_weekly_metrics").select("*").eq("month_key", monthKey),
@@ -86,6 +98,10 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       closers,
       cerradoKpis,
       cerradoRows,
+      cerradoCohortMonthly,
+      cerradoCohortWeekly,
+      funnelCohortMonthly,
+      funnelCohortWeekly,
       funnelPerformance,
       funnelOperations,
       metaAds,
@@ -111,7 +127,10 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
     const mappedWeeks = mapMany(weeks.data ?? [], mapReportingWeek, "reporting_weeks");
     const mappedClosers = mapMany(closers.data ?? [], mapCloser, "closers");
     const mappedKpis = mapMany(cerradoKpis.data ?? [], mapCerradoKpi, "v_cerrado_kpis");
-    const mappedCerrado = mapMany(cerradoRows.data ?? [], mapCerradoRow, "cerrado_reconciliations");
+    const mappedCerrado = mapMany(cerradoRows.data ?? [], mapCerradoRow, "v_cerrado_sales_cohort");
+    const mappedCerradoWeekly = mapMany(cerradoCohortWeekly.data ?? [], mapCerradoCohortWeekly, "v_cerrado_cohort_weekly");
+    const mappedFunnelMonthly = mapMany(funnelCohortMonthly.data ?? [], mapFunnelCohortMonthly, "v_funnel_cohort_monthly");
+    const mappedFunnelWeekly = mapMany(funnelCohortWeekly.data ?? [], mapFunnelCohortWeekly, "v_funnel_cohort_weekly");
     const mappedPerf = mapMany(funnelPerformance.data ?? [], mapFunnelPerformance, "v_funnel_performance");
     const mappedOps = mapMany(funnelOperations.data ?? [], mapFunnelOperation, "funnel_operations");
     const mappedAds = mapMany(metaAds.data ?? [], mapMetaAdsWeek, "meta_ads_weekly_metrics");
@@ -128,6 +147,9 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       mappedClosers,
       mappedKpis,
       mappedCerrado,
+      mappedCerradoWeekly,
+      mappedFunnelMonthly,
+      mappedFunnelWeekly,
       mappedPerf,
       mappedOps,
       mappedAds,
@@ -142,6 +164,15 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       if (!mapped.ok) {
         return err(fromMapping(mapped.error));
       }
+    }
+
+    let monthlyCohort = null;
+    if (cerradoCohortMonthly.data) {
+      const mappedMonthly = mapCerradoCohortMonthly(cerradoCohortMonthly.data);
+      if (!mappedMonthly.ok) {
+        return err(fromMapping(mappedMonthly.error));
+      }
+      monthlyCohort = mappedMonthly.value;
     }
 
     let summary = null;
@@ -159,6 +190,10 @@ export class SupabaseCajaVentasRepository implements CajaVentasRepository {
       closers: mappedClosers.ok ? mappedClosers.value : [],
       cerradoKpis: mappedKpis.ok ? mappedKpis.value : [],
       cerradoRows: mappedCerrado.ok ? mappedCerrado.value : [],
+      cerradoCohortMonthly: monthlyCohort,
+      cerradoCohortWeekly: mappedCerradoWeekly.ok ? mappedCerradoWeekly.value : [],
+      funnelCohortMonthly: mappedFunnelMonthly.ok ? mappedFunnelMonthly.value : [],
+      funnelCohortWeekly: mappedFunnelWeekly.ok ? mappedFunnelWeekly.value : [],
       funnelPerformance: mappedPerf.ok ? mappedPerf.value : [],
       funnelOperations: mappedOps.ok ? mappedOps.value : [],
       metaAds: mappedAds.ok ? mappedAds.value : [],

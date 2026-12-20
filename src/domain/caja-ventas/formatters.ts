@@ -30,6 +30,18 @@ export function formatUsd(value: number | null | undefined, decimals = 0): strin
   return `${formatNumberEs(value, decimals)} USD`;
 }
 
+export function formatMoney(
+  value: number | null | undefined,
+  currency: "EUR" | "USD",
+  decimals?: number,
+): string {
+  if (currency === "USD") {
+    const resolved = decimals ?? (value !== null && value !== undefined && Number.isInteger(value) ? 0 : 2);
+    return formatUsd(value, resolved);
+  }
+  return formatEur(value, decimals);
+}
+
 export function formatPercent(value: number | null | undefined, decimals = 1): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return DASH;

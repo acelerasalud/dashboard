@@ -4,7 +4,9 @@ import type { AccessState } from "../application/auth/ports";
 import { listReportingMonths, loadCajaVentasMonth } from "../application/caja-ventas/loadCajaVentas";
 import type { CajaVentasSnapshot } from "../application/caja-ventas/dtos";
 import type { AppContainer } from "../composition/container";
+import { resolveFxEurUsd, type Currency } from "../domain/caja-ventas/currency";
 import type { ReportingMonth, SubtabCode, WeekFilter } from "../domain/caja-ventas/entities";
+import { readStoredCurrency, storeCurrency } from "../presentation/caja-ventas/currencyStorage";
 import { pickLatestMonthKey } from "../domain/caja-ventas/rules";
 import { AccessPending } from "../presentation/auth/AccessPending";
 import { LoginPage } from "../presentation/auth/LoginPage";
@@ -33,6 +35,7 @@ export function App({ container }: Props) {
   const [months, setMonths] = useState<readonly ReportingMonth[]>([]);
   const [monthKey, setMonthKey] = useState<string | null>(null);
   const [week, setWeek] = useState<WeekFilter>("all");
+  const [currency, setCurrency] = useState<Currency>(() => readStoredCurrency());
   const [mainTab, setMainTab] = useState<MainTabId>("caja");
   const [subtab, setSubtab] = useState<SubtabCode>("cerrado");
   const [snapshot, setSnapshot] = useState<CajaVentasSnapshot | null>(null);
@@ -108,6 +111,15 @@ export function App({ container }: Props) {
     () => snapshot?.month ?? months.find((item) => item.monthKey === monthKey) ?? null,
     [snapshot, months, monthKey],
   );
+  const money = useMemo(
+    () => ({ currency, fxEurUsd: resolveFxEurUsd(month?.fxEurUsd) }),
+    [currency, month],
+  );
+
+  function changeCurrency(next: Currency) {
+    setCurrency(next);
+    storeCurrency(next);
+  }
 
   async function signOut() {
     await container.auth.signOut();
@@ -137,6 +149,7 @@ export function App({ container }: Props) {
       month={month}
       weeks={snapshot?.weeks ?? []}
       week={week}
+      currency={currency}
       mainTab={mainTab}
       subtabs={
         mainTab === "caja" ? (
@@ -154,6 +167,7 @@ export function App({ container }: Props) {
         setWeek("all");
       }}
       onWeekChange={setWeek}
+      onCurrencyChange={changeCurrency}
       onMainTabChange={setMainTab}
       onSignOut={() => void signOut()}
     >
@@ -164,7 +178,7 @@ export function App({ container }: Props) {
       ) : dataError ? (
         <div className="state-card"><h1>No se pudieron cargar los datos</h1><p>{dataError}</p></div>
       ) : snapshot ? (
-        <CajaVentasPage snapshot={snapshot} week={week} subtab={subtab} />
+        <CajaVentasPage snapshot={snapshot} week={week} subtab={subtab} money={money} />
       ) : (
         <div className="state-card"><h1>Sin datos</h1></div>
       )}

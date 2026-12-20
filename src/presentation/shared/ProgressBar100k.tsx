@@ -1,8 +1,9 @@
 import type { BalanceSummary } from "../../domain/caja-ventas/entities";
-import { formatNumberEs, formatUsd } from "../../domain/caja-ventas/formatters";
+import { formatNumberEs } from "../../domain/caja-ventas/formatters";
 import { progressBalance100k } from "../../domain/caja-ventas/rules";
+import { displayUsd, goalReference, type MoneyView } from "../caja-ventas/money";
 
-export function ProgressBar100k({ summary }: { summary: BalanceSummary }) {
+export function ProgressBar100k({ summary, money }: { summary: BalanceSummary; money: MoneyView }) {
   const progress = progressBalance100k(summary);
   return (
     <div className="prog">
@@ -15,10 +16,14 @@ export function ProgressBar100k({ summary }: { summary: BalanceSummary }) {
           </div>
         </div>
         <div className="of">
-          <b>{formatUsd(summary.totalCashUsd)}</b> / {formatUsd(summary.goalUsd)}
+          <b>{displayUsd(money, summary.totalCashUsd)}</b> / {displayUsd(money, summary.goalUsd)}
           <br />
           <span style={{ color: "var(--muted)", fontSize: 12.5 }}>
-            Faltan <b style={{ color: "var(--amber)" }}>{formatUsd(progress.remainingUsd)}</b> · quedan {summary.daysRemaining} días
+            Objetivo {goalReference(money, summary.goalUsd, "mes")} · semana {goalReference(money, summary.weeklyGoalUsd, "semana")}
+          </span>
+          <br />
+          <span style={{ color: "var(--muted)", fontSize: 12.5 }}>
+            Faltan <b style={{ color: "var(--amber)" }}>{displayUsd(money, progress.remainingUsd)}</b> · quedan {summary.daysRemaining} días
           </span>
         </div>
       </div>
@@ -39,11 +44,11 @@ export function ProgressBar100k({ summary }: { summary: BalanceSummary }) {
       <div className="legend" style={{ marginTop: 14 }}>
         <span>
           <i style={{ background: "#38e0d0" }} />
-          Ventas nuevas · <b style={{ color: "#fff" }}>{formatUsd(summary.cashNewUsd)}</b>
+          Ventas nuevas · <b style={{ color: "#fff" }}>{displayUsd(money, summary.cashNewUsd)}</b>
         </span>
         <span>
           <i style={{ background: "#5b7f95" }} />
-          Cash atrasado · <b style={{ color: "#fff" }}>{formatUsd(summary.cashDelayedUsd)}</b>
+          Cash atrasado · <b style={{ color: "#fff" }}>{displayUsd(money, summary.cashDelayedUsd)}</b>
         </span>
       </div>
     </div>
