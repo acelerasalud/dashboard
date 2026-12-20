@@ -5,6 +5,7 @@ import {
   RECONCILIATION_STATUSES,
   SUBTABS,
   WEEK_CODES,
+  type AdSpendDaily,
   type BackendRenewal,
   type BadgeTone,
   type BalanceProjection,
@@ -12,13 +13,16 @@ import {
   type BalanceWeeklyRow,
   type CashAtrasadoRow,
   type CerradoCohortMonthly,
+  type CerradoCohortRange,
   type CerradoCohortWeekly,
   type CerradoKpiRow,
   type CerradoRow,
   type Closer,
   type DashboardRole,
   type DashboardUser,
+  type FunnelCallsWeeklyRow,
   type FunnelCohortMonthly,
+  type FunnelCohortRange,
   type FunnelCohortWeekly,
   type FunnelMixRow,
   type FunnelOperation,
@@ -264,6 +268,7 @@ export function mapCerradoRow(input: unknown): Result<CerradoRow, MappingError> 
     funnel: (funnel as { value: FunnelType }).value,
     funnelLabel: asStringOrNull(row.value.funnel_label),
     closerLabel: asStringOrNull(row.value.closer_label),
+    saleDate: asStringOrNull(row.value.sale_date),
     saleDateLabel: asStringOrNull(row.value.sale_date_label),
     excelReceivedEur: (excelReceived as { value: number | null }).value,
     excelBilledEur: (excelBilled as { value: number | null }).value,
@@ -363,6 +368,7 @@ export function mapFunnelOperation(input: unknown): Result<FunnelOperation, Mapp
     funnel: (funnel as { value: FunnelType }).value,
     clientName: (clientName as { value: string }).value,
     closerLabel: asStringOrNull(row.value.closer_label),
+    operationDate: asStringOrNull(row.value.operation_date),
     operationDateLabel: asStringOrNull(row.value.operation_date_label),
     operationType: asStringOrNull(row.value.operation_type),
     statusLabel: (statusLabel as { value: string }).value,
@@ -890,6 +896,187 @@ export function mapFunnelCohortWeekly(input: unknown): Result<FunnelCohortWeekly
     clicks: parsed.value.clicks,
     impressions: parsed.value.impressions,
     nexusOpportunitiesCount: parsed.value.nexus_opportunities_count,
+  });
+}
+
+function asDateString(value: unknown, field: string): Result<string, MappingError> {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    return ok(value.slice(0, 10));
+  }
+  return err({ code: "mapping", message: `Campo de fecha inválido: ${field}` });
+}
+
+export function firstRpcRow(data: unknown): unknown {
+  if (Array.isArray(data)) {
+    return data[0] ?? null;
+  }
+  return data;
+}
+
+export function mapCerradoCohortRange(input: unknown): Result<CerradoCohortRange, MappingError> {
+  const row = requireRow(input, "get_cerrado_cohort_range");
+  if (!row.ok) return row;
+  const rangeStart = asDateString(row.value.range_start, "range_start");
+  const rangeEnd = asDateString(row.value.range_end, "range_end");
+  if (!rangeStart.ok) return rangeStart;
+  if (!rangeEnd.ok) return rangeEnd;
+  const parsed = parseNumberFields(row.value, [
+    "sales_rows",
+    "cierres_count",
+    "dinero_invertido_eur",
+    "facturado_eur",
+    "facturado_usd",
+    "recolectado_de_lo_facturado_eur",
+    "recolectado_de_lo_facturado_usd",
+    "recolectado_posterior_al_rango_eur",
+    "recolectado_posterior_al_rango_usd",
+    "recibido_de_anteriores_eur",
+    "recibido_de_anteriores_usd",
+    "pendiente_de_lo_facturado_eur",
+    "llamadas_count",
+  ]);
+  if (!parsed.ok) return parsed;
+  const roasFacturado = asNumberOrNull(row.value.roas_facturado, "roas_facturado");
+  const cashRoas = asNumberOrNull(row.value.cash_collected_roas, "cash_collected_roas");
+  const coste = asNumberOrNull(row.value.coste_por_llamada_eur, "coste_por_llamada_eur");
+  const costePct = asNumberOrNull(row.value.coste_por_llamada_relativo_pct, "coste_por_llamada_relativo_pct");
+  const cac = asNumberOrNull(row.value.cac_eur, "cac_eur");
+  const cacPct = asNumberOrNull(row.value.cac_relativo_pct, "cac_relativo_pct");
+  for (const result of [roasFacturado, cashRoas, coste, costePct, cac, cacPct]) {
+    if (!result.ok) return result;
+  }
+  return ok({
+    rangeStart: rangeStart.value,
+    rangeEnd: rangeEnd.value,
+    salesRows: parsed.value.sales_rows,
+    cierresCount: parsed.value.cierres_count,
+    dineroInvertidoEur: parsed.value.dinero_invertido_eur,
+    facturadoEur: parsed.value.facturado_eur,
+    facturadoUsd: parsed.value.facturado_usd,
+    recolectadoDeLoFacturadoEur: parsed.value.recolectado_de_lo_facturado_eur,
+    recolectadoDeLoFacturadoUsd: parsed.value.recolectado_de_lo_facturado_usd,
+    recolectadoPosteriorAlRangoEur: parsed.value.recolectado_posterior_al_rango_eur,
+    recolectadoPosteriorAlRangoUsd: parsed.value.recolectado_posterior_al_rango_usd,
+    recibidoDeAnterioresEur: parsed.value.recibido_de_anteriores_eur,
+    recibidoDeAnterioresUsd: parsed.value.recibido_de_anteriores_usd,
+    pendienteDeLoFacturadoEur: parsed.value.pendiente_de_lo_facturado_eur,
+    roasFacturado: (roasFacturado as { value: number | null }).value,
+    cashCollectedRoas: (cashRoas as { value: number | null }).value,
+    llamadasCount: parsed.value.llamadas_count,
+    costePorLlamadaEur: (coste as { value: number | null }).value,
+    costePorLlamadaRelativoPct: (costePct as { value: number | null }).value,
+    cacEur: (cac as { value: number | null }).value,
+    cacRelativoPct: (cacPct as { value: number | null }).value,
+  });
+}
+
+export function mapFunnelCohortRange(input: unknown): Result<FunnelCohortRange, MappingError> {
+  const row = requireRow(input, "get_funnel_cohort_range");
+  if (!row.ok) return row;
+  const funnel = asEnum(row.value.funnel, FUNNELS, "funnel");
+  if (!funnel.ok) return funnel;
+  const parsed = parseNumberFields(row.value, [
+    "dinero_invertido_eur",
+    "facturado_eur",
+    "facturado_usd",
+    "recolectado_de_lo_facturado_eur",
+    "recolectado_de_lo_facturado_usd",
+    "recolectado_posterior_al_rango_eur",
+    "recibido_de_anteriores_eur",
+    "recibido_de_anteriores_usd",
+    "active_sales_count",
+    "cierres_count",
+    "llamadas_count",
+    "clicks",
+    "impressions",
+  ]);
+  if (!parsed.ok) return parsed;
+  const roasFacturado = asNumberOrNull(row.value.roas_facturado, "roas_facturado");
+  const cashRoas = asNumberOrNull(row.value.cash_collected_roas, "cash_collected_roas");
+  const coste = asNumberOrNull(row.value.coste_por_llamada_eur, "coste_por_llamada_eur");
+  const costePct = asNumberOrNull(row.value.coste_por_llamada_relativo_pct, "coste_por_llamada_relativo_pct");
+  const cac = asNumberOrNull(row.value.cac_eur, "cac_eur");
+  const cacPct = asNumberOrNull(row.value.cac_relativo_pct, "cac_relativo_pct");
+  for (const result of [roasFacturado, cashRoas, coste, costePct, cac, cacPct]) {
+    if (!result.ok) return result;
+  }
+  return ok({
+    funnel: funnel.value,
+    dineroInvertidoEur: parsed.value.dinero_invertido_eur,
+    facturadoEur: parsed.value.facturado_eur,
+    facturadoUsd: parsed.value.facturado_usd,
+    recolectadoDeLoFacturadoEur: parsed.value.recolectado_de_lo_facturado_eur,
+    recolectadoDeLoFacturadoUsd: parsed.value.recolectado_de_lo_facturado_usd,
+    recolectadoPosteriorAlRangoEur: parsed.value.recolectado_posterior_al_rango_eur,
+    recibidoDeAnterioresEur: parsed.value.recibido_de_anteriores_eur,
+    recibidoDeAnterioresUsd: parsed.value.recibido_de_anteriores_usd,
+    roasFacturado: (roasFacturado as { value: number | null }).value,
+    cashCollectedRoas: (cashRoas as { value: number | null }).value,
+    activeSalesCount: parsed.value.active_sales_count,
+    cierresCount: parsed.value.cierres_count,
+    llamadasCount: parsed.value.llamadas_count,
+    costePorLlamadaEur: (coste as { value: number | null }).value,
+    costePorLlamadaRelativoPct: (costePct as { value: number | null }).value,
+    cacEur: (cac as { value: number | null }).value,
+    cacRelativoPct: (cacPct as { value: number | null }).value,
+    clicks: parsed.value.clicks,
+    impressions: parsed.value.impressions,
+  });
+}
+
+export function mapFunnelCallsWeekly(input: unknown): Result<FunnelCallsWeeklyRow, MappingError> {
+  const row = requireRow(input, "get_funnel_calls_weekly");
+  if (!row.ok) return row;
+  const weekStart = asDateString(row.value.week_start, "week_start");
+  const weekEnd = asDateString(row.value.week_end, "week_end");
+  const funnel = asEnum(row.value.funnel, FUNNELS, "funnel");
+  if (!weekStart.ok) return weekStart;
+  if (!weekEnd.ok) return weekEnd;
+  if (!funnel.ok) return funnel;
+  const parsed = parseNumberFields(row.value, ["llamadas_count", "dinero_invertido_eur", "cierres_count"]);
+  if (!parsed.ok) return parsed;
+  const coste = asNumberOrNull(row.value.coste_por_llamada_eur, "coste_por_llamada_eur");
+  const costePct = asNumberOrNull(row.value.coste_por_llamada_relativo_pct, "coste_por_llamada_relativo_pct");
+  const cac = asNumberOrNull(row.value.cac_eur, "cac_eur");
+  const cacPct = asNumberOrNull(row.value.cac_relativo_pct, "cac_relativo_pct");
+  for (const result of [coste, costePct, cac, cacPct]) {
+    if (!result.ok) return result;
+  }
+  return ok({
+    weekStart: weekStart.value,
+    weekEnd: weekEnd.value,
+    funnel: funnel.value,
+    llamadasCount: parsed.value.llamadas_count,
+    dineroInvertidoEur: parsed.value.dinero_invertido_eur,
+    costePorLlamadaEur: (coste as { value: number | null }).value,
+    costePorLlamadaRelativoPct: (costePct as { value: number | null }).value,
+    cierresCount: parsed.value.cierres_count,
+    cacEur: (cac as { value: number | null }).value,
+    cacRelativoPct: (cacPct as { value: number | null }).value,
+  });
+}
+
+export function mapAdSpendDaily(input: unknown): Result<AdSpendDaily, MappingError> {
+  const row = requireRow(input, "ad_spend_daily");
+  if (!row.ok) return row;
+  const spendDate = asDateString(row.value.spend_date, "spend_date");
+  const monthKey = asString(row.value.month_key, "month_key");
+  const weekCode = asEnum(row.value.week_code, WEEK_CODES, "week_code");
+  const funnel = asEnum(row.value.funnel, FUNNELS, "funnel");
+  const spend = asNumber(row.value.spend_eur, "spend_eur");
+  const clicks = asNumber(row.value.clicks, "clicks");
+  const impressions = asNumber(row.value.impressions, "impressions");
+  for (const result of [spendDate, monthKey, weekCode, funnel, spend, clicks, impressions]) {
+    if (!result.ok) return result;
+  }
+  return ok({
+    spendDate: (spendDate as { value: string }).value,
+    monthKey: (monthKey as { value: string }).value,
+    weekCode: (weekCode as { value: WeekCode }).value,
+    funnel: (funnel as { value: FunnelType }).value,
+    spendEur: (spend as { value: number }).value,
+    clicks: (clicks as { value: number }).value,
+    impressions: (impressions as { value: number }).value,
   });
 }
 

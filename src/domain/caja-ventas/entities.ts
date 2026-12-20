@@ -88,6 +88,7 @@ export type CerradoRow = {
   readonly funnel: FunnelType;
   readonly funnelLabel: string | null;
   readonly closerLabel: string | null;
+  readonly saleDate: string | null;
   readonly saleDateLabel: string | null;
   readonly excelReceivedEur: number | null;
   readonly excelBilledEur: number | null;
@@ -189,6 +190,13 @@ export type CerradoCohortView = {
   readonly recibidoDeAnterioresEur: number;
   readonly recibidoDeAnterioresUsd: number;
   readonly pendienteDeLoFacturadoEur: number;
+  readonly dineroInvertidoEur: number;
+  readonly llamadasCount: number;
+  readonly costePorLlamadaEur: number | null;
+  readonly costePorLlamadaRelativoPct: number | null;
+  readonly cierresCount: number;
+  readonly cacEur: number | null;
+  readonly cacRelativoPct: number | null;
 };
 
 export type FunnelCohortView = {
@@ -203,6 +211,84 @@ export type FunnelCohortView = {
   readonly roasFacturado: number | null;
   readonly cashCollectedRoas: number | null;
   readonly activeSalesCount: number;
+  readonly llamadasCount: number;
+  readonly costePorLlamadaEur: number | null;
+  readonly costePorLlamadaRelativoPct: number | null;
+  readonly cierresCount: number;
+  readonly cacEur: number | null;
+  readonly cacRelativoPct: number | null;
+  readonly clicks: number;
+  readonly impressions: number;
+};
+
+export type CerradoCohortRange = {
+  readonly rangeStart: string;
+  readonly rangeEnd: string;
+  readonly salesRows: number;
+  readonly cierresCount: number;
+  readonly dineroInvertidoEur: number;
+  readonly facturadoEur: number;
+  readonly facturadoUsd: number;
+  readonly recolectadoDeLoFacturadoEur: number;
+  readonly recolectadoDeLoFacturadoUsd: number;
+  readonly recolectadoPosteriorAlRangoEur: number;
+  readonly recolectadoPosteriorAlRangoUsd: number;
+  readonly recibidoDeAnterioresEur: number;
+  readonly recibidoDeAnterioresUsd: number;
+  readonly pendienteDeLoFacturadoEur: number;
+  readonly roasFacturado: number | null;
+  readonly cashCollectedRoas: number | null;
+  readonly llamadasCount: number;
+  readonly costePorLlamadaEur: number | null;
+  readonly costePorLlamadaRelativoPct: number | null;
+  readonly cacEur: number | null;
+  readonly cacRelativoPct: number | null;
+};
+
+export type FunnelCohortRange = {
+  readonly funnel: FunnelType;
+  readonly dineroInvertidoEur: number;
+  readonly facturadoEur: number;
+  readonly facturadoUsd: number;
+  readonly recolectadoDeLoFacturadoEur: number;
+  readonly recolectadoDeLoFacturadoUsd: number;
+  readonly recolectadoPosteriorAlRangoEur: number;
+  readonly recibidoDeAnterioresEur: number;
+  readonly recibidoDeAnterioresUsd: number;
+  readonly roasFacturado: number | null;
+  readonly cashCollectedRoas: number | null;
+  readonly activeSalesCount: number;
+  readonly cierresCount: number;
+  readonly llamadasCount: number;
+  readonly costePorLlamadaEur: number | null;
+  readonly costePorLlamadaRelativoPct: number | null;
+  readonly cacEur: number | null;
+  readonly cacRelativoPct: number | null;
+  readonly clicks: number;
+  readonly impressions: number;
+};
+
+export type FunnelCallsWeeklyRow = {
+  readonly weekStart: string;
+  readonly weekEnd: string;
+  readonly funnel: FunnelType;
+  readonly llamadasCount: number;
+  readonly dineroInvertidoEur: number;
+  readonly costePorLlamadaEur: number | null;
+  readonly costePorLlamadaRelativoPct: number | null;
+  readonly cierresCount: number;
+  readonly cacEur: number | null;
+  readonly cacRelativoPct: number | null;
+};
+
+export type AdSpendDaily = {
+  readonly spendDate: string;
+  readonly monthKey: string;
+  readonly weekCode: WeekCode;
+  readonly funnel: FunnelType;
+  readonly spendEur: number;
+  readonly clicks: number;
+  readonly impressions: number;
 };
 
 export type FunnelPerformanceRow = {
@@ -235,6 +321,7 @@ export type FunnelOperation = {
   readonly funnel: FunnelType;
   readonly clientName: string;
   readonly closerLabel: string | null;
+  readonly operationDate: string | null;
   readonly operationDateLabel: string | null;
   readonly operationType: string | null;
   readonly statusLabel: string;

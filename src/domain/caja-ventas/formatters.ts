@@ -49,6 +49,14 @@ export function formatPercent(value: number | null | undefined, decimals = 1): s
   return `${formatNumberEs(value, decimals)} %`;
 }
 
+/** Relativos de adquisición: `X,XX%` sin espacio, o raya si no hay valor. */
+export function formatRelativePct(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return DASH;
+  }
+  return `${formatNumberEs(value, 2)}%`;
+}
+
 export function formatRoas(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return DASH;

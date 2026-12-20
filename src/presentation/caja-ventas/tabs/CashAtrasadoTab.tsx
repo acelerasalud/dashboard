@@ -9,7 +9,7 @@ import { KpiCard } from "../../shared/KpiCard";
 import { Notes } from "../../shared/Notes";
 import { SectionHead } from "../../shared/SectionHead";
 import { FunnelPill } from "../../shared/StatusBadge";
-import { closerName, formatIsoDay, groupLabel, notesFor, weekLabel } from "../helpers";
+import { closerName, formatIsoDay, mondayGroupId, mondayGroupTitle, notesFor, weekLabel } from "../helpers";
 import { amountPair, displayPair, type MoneyView } from "../money";
 
 const FUNNEL_COLORS: Record<string, string> = {
@@ -35,7 +35,7 @@ export function CashAtrasadoTab({
   const monthCash = snapshot.balanceSummary?.totalCashUsd ?? 0;
   const weight = monthCash > 0 ? (monthTotals.usd / monthCash) * 100 : 0;
   const chartWeeks = ["S1", "S2", "S3", "S4"] as const;
-  const label = weekLabel(snapshot, week);
+  const label = weekLabel(snapshot, "all");
   const funnelTotals = (["backend", "webinar", "social", "vsl"] as const).map((funnel) => {
     const group = visible.filter((row) => row.funnel === funnel);
     return {
@@ -138,9 +138,11 @@ export function CashAtrasadoTab({
         </div>
         <GroupedTable
           rows={rows}
-          weekFilter={week}
+          weekFilter="all"
           weekLabel={label}
-          groupLabel={(code) => groupLabel(snapshot, code)}
+          groupLabel={() => label}
+          groupId={(row) => mondayGroupId(row.paymentDate, row.monthKey)}
+          groupTitle={(id) => mondayGroupTitle(id)}
           columns={[
             { header: "#", render: () => "" },
             {

@@ -1,15 +1,18 @@
 import type {
   CerradoCohortMonthly,
+  CerradoCohortRange,
   CerradoCohortView,
   CerradoCohortWeekly,
   CerradoRow,
   FunnelCohortMonthly,
+  FunnelCohortRange,
   FunnelCohortView,
   FunnelCohortWeekly,
   FunnelType,
   WeekFilter,
 } from "./entities";
 import { laterCollectedSubtitleAmount } from "./cohort";
+import { EMPTY_ACQUISITION, resolveAcquisitionMetrics } from "./acquisition";
 import { computeCashCollectedRoas, computeRoasFacturado, sumBy } from "./rules";
 
 export const CERRADO_KPI_ORDER = [
@@ -64,6 +67,7 @@ const EMPTY_CERRADO: CerradoCohortView = {
   recibidoDeAnterioresEur: 0,
   recibidoDeAnterioresUsd: 0,
   pendienteDeLoFacturadoEur: 0,
+  ...EMPTY_ACQUISITION,
 };
 
 const EMPTY_FUNNEL: FunnelCohortView = {
@@ -78,7 +82,35 @@ const EMPTY_FUNNEL: FunnelCohortView = {
   roasFacturado: null,
   cashCollectedRoas: null,
   activeSalesCount: 0,
+  clicks: 0,
+  impressions: 0,
+  llamadasCount: 0,
+  costePorLlamadaEur: null,
+  costePorLlamadaRelativoPct: null,
+  cierresCount: 0,
+  cacEur: null,
+  cacRelativoPct: null,
 };
+
+export const ACQUISITION_KPI_ORDER = [
+  "llamadas",
+  "coste_por_llamada",
+  "coste_por_llamada_relativo",
+  "cac",
+  "cac_relativo",
+] as const;
+
+export const ACQUISITION_KPI_LABELS = {
+  llamadas: "Llamadas",
+  coste_por_llamada: "Coste por llamada",
+  coste_por_llamada_relativo: "Coste / llamada relativo",
+  cac: "CAC",
+  cac_relativo: "CAC relativo",
+} as const;
+
+export function acquisitionKpiLabels(): string[] {
+  return ACQUISITION_KPI_ORDER.map((id) => ACQUISITION_KPI_LABELS[id]);
+}
 
 export function laterCollectedFromSales(rows: readonly CerradoRow[], week: WeekFilter): {
   eur: number;
@@ -112,6 +144,7 @@ export function resolveCerradoCohortView(
       recibidoDeAnterioresEur: monthly.recibidoDeAnterioresEur,
       recibidoDeAnterioresUsd: monthly.recibidoDeAnterioresUsd,
       pendienteDeLoFacturadoEur: monthly.pendienteDeLoFacturadoEur,
+      ...EMPTY_ACQUISITION,
     };
   }
   const row = weekly.find((item) => item.weekCode === week);
@@ -130,6 +163,66 @@ export function resolveCerradoCohortView(
     recibidoDeAnterioresEur: row.recibidoDeAnterioresEur,
     recibidoDeAnterioresUsd: row.recibidoDeAnterioresUsd,
     pendienteDeLoFacturadoEur: row.pendienteDeLoFacturadoEur,
+    ...EMPTY_ACQUISITION,
+  };
+}
+
+export function cerradoViewFromRange(range: CerradoCohortRange | null): CerradoCohortView {
+  if (!range) {
+    return EMPTY_CERRADO;
+  }
+  const acquisition = resolveAcquisitionMetrics({
+    llamadasCount: range.llamadasCount,
+    cierresCount: range.cierresCount,
+    dineroInvertidoEur: range.dineroInvertidoEur,
+    costePorLlamadaEur: range.costePorLlamadaEur,
+    costePorLlamadaRelativoPct: range.costePorLlamadaRelativoPct,
+    cacEur: range.cacEur,
+    cacRelativoPct: range.cacRelativoPct,
+  });
+  return {
+    salesRows: range.salesRows,
+    facturadoEur: range.facturadoEur,
+    facturadoUsd: range.facturadoUsd,
+    recolectadoDeLoFacturadoEur: range.recolectadoDeLoFacturadoEur,
+    recolectadoDeLoFacturadoUsd: range.recolectadoDeLoFacturadoUsd,
+    recolectadoMesesPosterioresEur: range.recolectadoPosteriorAlRangoEur,
+    recolectadoMesesPosterioresUsd: range.recolectadoPosteriorAlRangoUsd,
+    recibidoDeAnterioresEur: range.recibidoDeAnterioresEur,
+    recibidoDeAnterioresUsd: range.recibidoDeAnterioresUsd,
+    pendienteDeLoFacturadoEur: range.pendienteDeLoFacturadoEur,
+    ...acquisition,
+  };
+}
+
+export function funnelViewFromRange(row: FunnelCohortRange | null | undefined): FunnelCohortView {
+  if (!row) {
+    return EMPTY_FUNNEL;
+  }
+  const acquisition = resolveAcquisitionMetrics({
+    llamadasCount: row.llamadasCount,
+    cierresCount: row.cierresCount,
+    dineroInvertidoEur: row.dineroInvertidoEur,
+    costePorLlamadaEur: row.costePorLlamadaEur,
+    costePorLlamadaRelativoPct: row.costePorLlamadaRelativoPct,
+    cacEur: row.cacEur,
+    cacRelativoPct: row.cacRelativoPct,
+  });
+  return {
+    facturadoEur: row.facturadoEur,
+    facturadoUsd: row.facturadoUsd,
+    recolectadoDeLoFacturadoEur: row.recolectadoDeLoFacturadoEur,
+    recolectadoDeLoFacturadoUsd: row.recolectadoDeLoFacturadoUsd,
+    recolectadoMesesPosterioresEur: row.recolectadoPosteriorAlRangoEur,
+    recibidoDeAnterioresEur: row.recibidoDeAnterioresEur,
+    recibidoDeAnterioresUsd: row.recibidoDeAnterioresUsd,
+    roasFacturado: row.roasFacturado ?? computeRoasFacturado(row.facturadoEur, row.dineroInvertidoEur),
+    cashCollectedRoas:
+      row.cashCollectedRoas ?? computeCashCollectedRoas(row.recolectadoDeLoFacturadoEur, row.dineroInvertidoEur),
+    activeSalesCount: row.activeSalesCount,
+    clicks: row.clicks,
+    impressions: row.impressions,
+    ...acquisition,
   };
 }
 
@@ -157,6 +250,14 @@ export function resolveFunnelCohortView(
       cashCollectedRoas:
         row.cashCollectedRoas ?? computeCashCollectedRoas(row.recolectadoDeLoFacturadoEur, row.dineroInvertidoEur),
       activeSalesCount: row.activeSalesCount,
+      clicks: row.clicks,
+      impressions: row.impressions,
+      llamadasCount: 0,
+      costePorLlamadaEur: null,
+      costePorLlamadaRelativoPct: null,
+      cierresCount: row.activeSalesCount,
+      cacEur: null,
+      cacRelativoPct: null,
     };
   }
   const row = weekly.find((item) => item.funnel === funnel && item.weekCode === week);
@@ -176,6 +277,14 @@ export function resolveFunnelCohortView(
     cashCollectedRoas:
       row.cashCollectedRoas ?? computeCashCollectedRoas(row.recolectadoDeLoFacturadoEur, row.dineroInvertidoEur),
     activeSalesCount: row.activeSalesCount,
+    clicks: row.clicks,
+    impressions: row.impressions,
+    llamadasCount: 0,
+    costePorLlamadaEur: null,
+    costePorLlamadaRelativoPct: null,
+    cierresCount: row.activeSalesCount,
+    cacEur: null,
+    cacRelativoPct: null,
   };
 }
 

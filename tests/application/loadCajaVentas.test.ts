@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadCajaVentasMonth, resolveDefaultMonth } from "../../src/application/caja-ventas/loadCajaVentas";
+import { loadCajaVentasMonth, loadCajaVentasRange, resolveDefaultMonth } from "../../src/application/caja-ventas/loadCajaVentas";
 import type { CajaVentasRepository } from "../../src/application/caja-ventas/ports";
 import type { CajaVentasSnapshot } from "../../src/application/caja-ventas/dtos";
 import { err, ok } from "../../src/domain/shared/Result";
@@ -34,6 +34,12 @@ function fakeRepo(overrides: Partial<CajaVentasRepository> = {}): CajaVentasRepo
       }
       return ok({ month: december } as CajaVentasSnapshot);
     },
+    async loadRange(range) {
+      if (range.start === "2026-12-01" && range.end === "2026-12-20") {
+        return ok({ month: december, range } as CajaVentasSnapshot);
+      }
+      return err({ code: "not_found", message: "rango ausente" });
+    },
     ...overrides,
   };
 }
@@ -53,6 +59,19 @@ describe("casos de uso de caja y ventas", () => {
     if (!result.ok) {
       expect(result.error.code).toBe("mapping");
     }
+  });
+
+  it("rechaza rangos de fechas inválidos", async () => {
+    const result = await loadCajaVentasRange(fakeRepo(), { start: "2026-12-20", end: "2026-12-01" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe("mapping");
+    }
+  });
+
+  it("carga un rango libre válido", async () => {
+    const result = await loadCajaVentasRange(fakeRepo(), { start: "2026-12-01", end: "2026-12-20" });
+    expect(result.ok).toBe(true);
   });
 
   it("propaga errores del repositorio", async () => {

@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { resolveAccess } from "../application/auth/resolveAccess";
 import type { AccessState } from "../application/auth/ports";
-import { listReportingMonths, loadCajaVentasMonth } from "../application/caja-ventas/loadCajaVentas";
+import { listReportingMonths, loadCajaVentasRange } from "../application/caja-ventas/loadCajaVentas";
 import type { CajaVentasSnapshot } from "../application/caja-ventas/dtos";
 import type { AppContainer } from "../composition/container";
 import { resolveFxEurUsd, type Currency } from "../domain/caja-ventas/currency";
-import type { ReportingMonth, SubtabCode, WeekFilter } from "../domain/caja-ventas/entities";
+import {
+  defaultDateRange,
+  formatRangeLabel,
+  isValidDateRange,
+  todayIsoUtc,
+  type DateRange,
+} from "../domain/caja-ventas/dateRange";
+import type { ReportingMonth, SubtabCode } from "../domain/caja-ventas/entities";
 import { readStoredCurrency, storeCurrency } from "../presentation/caja-ventas/currencyStorage";
 import { pickLatestMonthKey } from "../domain/caja-ventas/rules";
 import { AccessPending } from "../presentation/auth/AccessPending";
@@ -18,12 +25,12 @@ type Props = { container: AppContainer };
 
 const SUBTAB_IDS = CAJA_SUBTABS.map((tab) => tab.id);
 
-function readHash(): { month?: string; week?: WeekFilter; main?: MainTabId; sub?: SubtabCode } {
+function readHash(): { start?: string; end?: string; main?: MainTabId; sub?: SubtabCode } {
   const raw = decodeURIComponent(window.location.hash.replace(/^#/, ""));
-  const [month, week, main, sub] = raw.split("/");
+  const [start, end, main, sub] = raw.split("/");
   return {
-    month: month || undefined,
-    week: week === "all" || week === "S1" || week === "S2" || week === "S3" || week === "S4" || week === "SF" ? week : undefined,
+    start: start || undefined,
+    end: end || undefined,
     main: MAIN_TABS.some((tab) => tab.id === main) ? (main as MainTabId) : undefined,
     sub: SUBTAB_IDS.includes(sub as SubtabCode) ? (sub as SubtabCode) : undefined,
   };
@@ -33,14 +40,14 @@ export function App({ container }: Props) {
   const [access, setAccess] = useState<AccessState | null>(null);
   const [accessError, setAccessError] = useState<string | null>(null);
   const [months, setMonths] = useState<readonly ReportingMonth[]>([]);
-  const [monthKey, setMonthKey] = useState<string | null>(null);
-  const [week, setWeek] = useState<WeekFilter>("all");
+  const [range, setRange] = useState<DateRange>(() => defaultDateRange(todayIsoUtc()));
   const [currency, setCurrency] = useState<Currency>(() => readStoredCurrency());
   const [mainTab, setMainTab] = useState<MainTabId>("caja");
   const [subtab, setSubtab] = useState<SubtabCode>("cerrado");
   const [snapshot, setSnapshot] = useState<CajaVentasSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
 
   const refreshAccess = useCallback(async () => {
     const result = await resolveAccess(container.auth, container.users);
@@ -65,7 +72,6 @@ export function App({ container }: Props) {
       return;
     }
     const hash = readHash();
-    if (hash.week) setWeek(hash.week);
     if (hash.main) setMainTab(hash.main);
     if (hash.sub) setSubtab(hash.sub);
     void (async () => {
@@ -78,20 +84,25 @@ export function App({ container }: Props) {
       }
       setMonths(listed.value);
       const latest = pickLatestMonthKey(listed.value.map((month) => month.monthKey));
-      const selected = hash.month && listed.value.some((month) => month.monthKey === hash.month) ? hash.month : latest;
-      setMonthKey(selected);
+      const fallback = defaultDateRange(todayIsoUtc(), latest);
+      const selected =
+        hash.start && hash.end && isValidDateRange(hash.start, hash.end)
+          ? { start: hash.start, end: hash.end }
+          : fallback;
+      setRange(selected);
+      setReady(true);
       setLoading(false);
     })();
   }, [access, container]);
 
   useEffect(() => {
-    if (access?.status !== "authorized" || !monthKey || mainTab !== "caja") {
+    if (access?.status !== "authorized" || !ready || mainTab !== "caja") {
       return;
     }
     void (async () => {
       setLoading(true);
       setDataError(null);
-      const loaded = await loadCajaVentasMonth(container.cajaVentas, monthKey);
+      const loaded = await loadCajaVentasRange(container.cajaVentas, range);
       if (!loaded.ok) {
         setDataError(loaded.error.message);
         setSnapshot(null);
@@ -100,21 +111,22 @@ export function App({ container }: Props) {
       }
       setLoading(false);
     })();
-  }, [access, container, mainTab, monthKey]);
+  }, [access, container, mainTab, range, ready]);
 
   useEffect(() => {
-    if (!monthKey) return;
-    window.location.hash = `${monthKey}/${week}/${mainTab}/${subtab}`;
-  }, [monthKey, week, mainTab, subtab]);
+    if (!ready) return;
+    window.location.hash = `${range.start}/${range.end}/${mainTab}/${subtab}`;
+  }, [range, mainTab, subtab, ready]);
 
   const month = useMemo(
-    () => snapshot?.month ?? months.find((item) => item.monthKey === monthKey) ?? null,
-    [snapshot, months, monthKey],
+    () => snapshot?.month ?? months.find((item) => item.monthKey === range.end.slice(0, 7)) ?? null,
+    [snapshot, months, range.end],
   );
   const money = useMemo(
     () => ({ currency, fxEurUsd: resolveFxEurUsd(month?.fxEurUsd) }),
     [currency, month],
   );
+  const rangeLabel = snapshot?.rangeLabel ?? formatRangeLabel(range);
 
   function changeCurrency(next: Currency) {
     setCurrency(next);
@@ -145,10 +157,9 @@ export function App({ container }: Props) {
   return (
     <EvoShell
       user={access.user}
-      months={months}
       month={month}
-      weeks={snapshot?.weeks ?? []}
-      week={week}
+      range={range}
+      rangeLabel={rangeLabel}
       currency={currency}
       mainTab={mainTab}
       subtabs={
@@ -162,11 +173,7 @@ export function App({ container }: Props) {
           </nav>
         ) : null
       }
-      onMonthChange={(next) => {
-        setMonthKey(next);
-        setWeek("all");
-      }}
-      onWeekChange={setWeek}
+      onRangeChange={setRange}
       onCurrencyChange={changeCurrency}
       onMainTabChange={setMainTab}
       onSignOut={() => void signOut()}
@@ -178,7 +185,7 @@ export function App({ container }: Props) {
       ) : dataError ? (
         <div className="state-card"><h1>No se pudieron cargar los datos</h1><p>{dataError}</p></div>
       ) : snapshot ? (
-        <CajaVentasPage snapshot={snapshot} week={week} subtab={subtab} money={money} />
+        <CajaVentasPage snapshot={snapshot} subtab={subtab} money={money} />
       ) : (
         <div className="state-card"><h1>Sin datos</h1></div>
       )}

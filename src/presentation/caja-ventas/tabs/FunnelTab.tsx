@@ -1,15 +1,17 @@
 import type { CajaVentasSnapshot } from "../../../application/caja-ventas/dtos";
-import type { WeekFilter } from "../../../domain/caja-ventas/entities";
 import { formatMoney, formatNumberEs, formatPercent, formatRoas } from "../../../domain/caja-ventas/formatters";
-import { resolveFunnelCohortView } from "../../../domain/caja-ventas/kpis";
-import { aggregateFunnelPerformance, funnelCashNew, sumBy } from "../../../domain/caja-ventas/rules";
+import { funnelViewFromRange } from "../../../domain/caja-ventas/kpis";
+import { formatWeekDaysLabel, mondayOf, sundayOf } from "../../../domain/caja-ventas/dateRange";
+import { funnelCashNew, sumBy } from "../../../domain/caja-ventas/rules";
 import { BarChart } from "../../shared/BarChart";
 import { GroupedTable } from "../../shared/GroupedTable";
 import { HorizontalBars } from "../../shared/HorizontalBars";
 import { Notes } from "../../shared/Notes";
 import { SectionHead } from "../../shared/SectionHead";
 import { StatusBadge } from "../../shared/StatusBadge";
-import { groupLabel, notesFor, weekLabel } from "../helpers";
+import { mondayGroupId, mondayGroupTitle, notesFor, weekLabel } from "../helpers";
+import { AcquisitionKpiRow } from "../AcquisitionKpis";
+import { CallsWeeklyTable } from "../CallsWeeklyTable";
 import { FunnelKpiRow } from "../KpiRows";
 import { amountEur, displayEur, displayPair, type MoneyView } from "../money";
 
@@ -21,27 +23,28 @@ const META: Record<"vsl" | "social" | "webinar", { name: string; number: string 
 
 type Props = {
   snapshot: CajaVentasSnapshot;
-  week: WeekFilter;
   funnel: "vsl" | "social" | "webinar";
   money: MoneyView;
 };
 
-export function FunnelTab({ snapshot, week, funnel, money }: Props) {
+export function FunnelTab({ snapshot, funnel, money }: Props) {
   const meta = META[funnel];
-  const cohort = resolveFunnelCohortView(
-    snapshot.funnelCohortMonthly,
-    snapshot.funnelCohortWeekly,
-    funnel,
-    week,
-  );
-  const perfRows = snapshot.funnelPerformance.filter((row) => row.funnel === funnel);
-  const monthPerf = aggregateFunnelPerformance(perfRows);
+  const cohort = funnelViewFromRange(snapshot.funnelRange.find((row) => row.funnel === funnel));
   const operations = snapshot.funnelOperations.filter((row) => row.funnel === funnel);
   const ads = snapshot.metaAds.filter((row) => row.funnel === funnel);
   const campaign = ads.find((row) => row.campaignSummary)?.campaignSummary ?? funnel;
-  const chartWeeks = ["S1", "S2", "S3"] as const;
-  const spendByWeek = Object.fromEntries(chartWeeks.map((code) => [code, perfRows.find((row) => row.weekCode === code)?.adSpend ?? 0]));
-  const label = weekLabel(snapshot, week);
+  const spendRows = snapshot.adSpendDaily.filter((row) => row.funnel === funnel);
+  const weekStarts = [...new Set(spendRows.map((row) => mondayOf(row.spendDate)))].sort();
+  const spendByWeek = Object.fromEntries(
+    weekStarts.map((start) => [
+      start,
+      spendRows.filter((row) => mondayOf(row.spendDate) === start).reduce((sum, row) => sum + row.spendEur, 0),
+    ]),
+  );
+  const clicks = spendRows.reduce((sum, row) => sum + row.clicks, 0);
+  const impressions = spendRows.reduce((sum, row) => sum + row.impressions, 0);
+  const spendTotal = spendRows.reduce((sum, row) => sum + row.spendEur, 0);
+  const label = weekLabel(snapshot, "all");
   const notes = notesFor(snapshot, funnel);
 
   return (
@@ -62,28 +65,34 @@ export function FunnelTab({ snapshot, week, funnel, money }: Props) {
         <span className="chip"><b>{displayPair(money, cohort.facturadoEur, cohort.facturadoUsd)}</b> facturados</span>
         <span className="chip"><b>{displayPair(money, cohort.recolectadoDeLoFacturadoEur, cohort.recolectadoDeLoFacturadoUsd)}</b> recolectado</span>
       </div>
-      <FunnelKpiRow view={cohort} money={money} tag={week === "all" ? "" : week} />
+      <FunnelKpiRow view={cohort} money={money} />
+      <AcquisitionKpiRow metrics={cohort} money={money} title="Llamadas y CAC del embudo" />
       <div className="grid2">
         <div className="card">
           <div className="ch">
             <div>
               <h3>Gasto Meta Ads por semana</h3>
               <div className="sub">
-                Total: <b style={{ color: "#fff" }}>{displayEur(money, monthPerf?.adSpend ?? 0, 2)}</b> · {formatNumberEs(monthPerf?.clicks ?? 0)} clics · {formatNumberEs(monthPerf?.impressions ?? 0)} impresiones
+                Total: <b style={{ color: "#fff" }}>{displayEur(money, spendTotal, 2)}</b> · {formatNumberEs(clicks)} clics · {formatNumberEs(impressions)} impresiones
               </div>
             </div>
             <div className="legend"><span><i style={{ background: "#38e0d0" }} />Gasto ({money.currency})</span></div>
           </div>
           <BarChart
-            cats={[...chartWeeks]}
-            series={[{ name: "Gasto Meta", color: "#38e0d0", values: chartWeeks.map((code) => amountEur(money, spendByWeek[code] ?? 0)) }]}
-            highlight={week === "all" ? null : week}
+            cats={weekStarts.map((start) => formatWeekDaysLabel(start, sundayOf(start)))}
+            series={[{ name: "Gasto Meta", color: "#38e0d0", values: weekStarts.map((start) => amountEur(money, spendByWeek[start] ?? 0)) }]}
             formatValue={(value) => formatMoney(value, money.currency, 0)}
             subtitle={(index) => {
-              const row = perfRows.find((item) => item.weekCode === chartWeeks[index]);
+              const start = weekStarts[index];
+              const rows = spendRows.filter((row) => mondayOf(row.spendDate) === start);
+              const weekClicks = rows.reduce((sum, row) => sum + row.clicks, 0);
+              const weekImpr = rows.reduce((sum, row) => sum + row.impressions, 0);
+              const weekSpend = rows.reduce((sum, row) => sum + row.spendEur, 0);
+              const cpc = weekClicks > 0 ? weekSpend / weekClicks : null;
+              const ctr = weekImpr > 0 ? (weekClicks / weekImpr) * 100 : null;
               return [
-                `${formatNumberEs(row?.clicks ?? 0)} clics · ${formatNumberEs(row?.impressions ?? 0)} imp`,
-                `CPC ${row?.cpc != null ? displayEur(money, row.cpc, 2) : "—"} · CTR ${row?.ctr != null ? formatPercent(row.ctr, 2) : "—"}`,
+                `${formatNumberEs(weekClicks)} clics · ${formatNumberEs(weekImpr)} imp`,
+                `CPC ${cpc != null ? displayEur(money, cpc, 2) : "—"} · CTR ${ctr != null ? formatPercent(ctr, 2) : "—"}`,
               ];
             }}
           />
@@ -105,13 +114,13 @@ export function FunnelTab({ snapshot, week, funnel, money }: Props) {
           <HorizontalBars
             max={700}
             items={[
-              { key: "cpo", label: "Coste / opp", value: monthPerf?.cpo ?? 0, color: "#E0B040", display: monthPerf?.cpo != null ? displayEur(money, monthPerf.cpo, 2) : "—" },
+              { key: "cpo", label: "Coste / llamada", value: cohort.costePorLlamadaEur ?? 0, color: "#E0B040", display: cohort.costePorLlamadaEur != null ? displayEur(money, cohort.costePorLlamadaEur, 2) : "—" },
             ]}
           />
           <HorizontalBars
             max={3}
             items={[
-              { key: "ctr", label: "CTR", value: monthPerf?.ctr ?? 0, color: "#78e8e0", display: monthPerf?.ctr != null ? formatPercent(monthPerf.ctr, 2) : "—" },
+              { key: "ctr", label: "CTR", value: impressions > 0 ? (clicks / impressions) * 100 : 0, color: "#78e8e0", display: impressions > 0 ? formatPercent((clicks / impressions) * 100, 2) : "—" },
             ]}
           />
         </div>
@@ -125,9 +134,11 @@ export function FunnelTab({ snapshot, week, funnel, money }: Props) {
         </div>
         <GroupedTable
           rows={operations}
-          weekFilter={week}
+          weekFilter="all"
           weekLabel={label}
-          groupLabel={(code) => groupLabel(snapshot, code)}
+          groupLabel={() => label}
+          groupId={(row) => mondayGroupId(row.operationDate, row.monthKey)}
+          groupTitle={(id) => mondayGroupTitle(id)}
           columns={[
             {
               header: "Lead / Cliente",
@@ -169,6 +180,12 @@ export function FunnelTab({ snapshot, week, funnel, money }: Props) {
           ]}
         />
       </div>
+      <CallsWeeklyTable
+        rows={snapshot.funnelCallsWeekly}
+        money={money}
+        funnel={funnel}
+        title="Llamadas por semana"
+      />
       <Notes title="Notas" items={notes.map((note) => (note.title ? `${note.title}: ${note.body}` : note.body))} />
     </div>
   );
