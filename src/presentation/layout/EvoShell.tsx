@@ -89,7 +89,7 @@ export function EvoShell({
         </nav>
         {subtabs}
       </header>
-      <main>{children}</main>
+      <main className="page">{children}</main>
       <footer className="ftr">
         <span><b>EVO</b> Evoluciona</span>
         <span>Mejores profesionales | Más vidas</span>

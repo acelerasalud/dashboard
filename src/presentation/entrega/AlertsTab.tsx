@@ -64,34 +64,36 @@ export function AlertsTab({ snapshot, savingId, statusError, onOpenClient, onSta
 
       {statusError ? <div className="alert" style={{ marginTop: 12 }}>{statusError}</div> : null}
 
-      <div className="filter-row">
-        {ALERT_SEVERITY_FILTERS.map((item) => (
-          <button key={item} type="button" className={`wk ${severity === item ? "on" : ""}`} onClick={() => setSeverity(item)}>
-            {SEVERITY_LABELS[item]}
+      <div className="filter-stack">
+        <div className="filter-row">
+          {ALERT_SEVERITY_FILTERS.map((item) => (
+            <button key={item} type="button" className={`wk ${severity === item ? "on" : ""}`} onClick={() => setSeverity(item)}>
+              {SEVERITY_LABELS[item]}
+            </button>
+          ))}
+        </div>
+        <div className="filter-row">
+          <button type="button" className={`wk ${mentor === "todas" ? "on" : ""}`} onClick={() => setMentor("todas")}>
+            Todas las mentoras
           </button>
-        ))}
-      </div>
-      <div className="filter-row">
-        <button type="button" className={`wk ${mentor === "todas" ? "on" : ""}`} onClick={() => setMentor("todas")}>
-          Todas las mentoras
-        </button>
-        {snapshot.mentors.map((item) => (
-          <button
-            key={item.mentorCode}
-            type="button"
-            className={`wk ${mentor === item.mentorCode ? "on" : ""}`}
-            onClick={() => setMentor(item.mentorCode)}
-          >
-            {item.mentorName}
-          </button>
-        ))}
-      </div>
-      <div className="filter-row">
-        {ALERT_STATUS_FILTERS.map((item) => (
-          <button key={item} type="button" className={`wk ${status === item ? "on" : ""}`} onClick={() => setStatus(item)}>
-            {alertStatusLabel(item)}
-          </button>
-        ))}
+          {snapshot.mentors.map((item) => (
+            <button
+              key={item.mentorCode}
+              type="button"
+              className={`wk ${mentor === item.mentorCode ? "on" : ""}`}
+              onClick={() => setMentor(item.mentorCode)}
+            >
+              {item.mentorName}
+            </button>
+          ))}
+        </div>
+        <div className="filter-row">
+          {ALERT_STATUS_FILTERS.map((item) => (
+            <button key={item} type="button" className={`wk ${status === item ? "on" : ""}`} onClick={() => setStatus(item)}>
+              {alertStatusLabel(item)}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="card">

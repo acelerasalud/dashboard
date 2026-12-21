@@ -148,21 +148,23 @@ export function ClientMetricsCard({ detail, requestedBy, repository, onDetailCha
           ))}
         </div>
       </div>
-      <div className="legend semaphore-legend">
-        {SEMAPHORE_LEGEND.map((item) => (
-          <span key={item.color}>
-            <i className={`sem-${item.color}`} />
-            {item.label}: {item.hint}
-          </span>
-        ))}
-        <span className="ticket-chip">{formatReferenceTicketLabel(ticket)}</span>
-      </div>
-      <div className="filter-row">
-        {WEEK_RANGE_PRESETS.map((item) => (
-          <button key={item} type="button" className={`wk ${preset === item ? "on" : ""}`} onClick={() => setPreset(item)}>
-            {PRESET_LABELS[item]}
-          </button>
-        ))}
+      <div className="metrics-controls">
+        <div className="legend semaphore-legend">
+          {SEMAPHORE_LEGEND.map((item) => (
+            <span key={item.color}>
+              <i className={`sem-${item.color}`} />
+              {item.label}: {item.hint}
+            </span>
+          ))}
+          <span className="ticket-chip">{formatReferenceTicketLabel(ticket)}</span>
+        </div>
+        <div className="filter-row">
+          {WEEK_RANGE_PRESETS.map((item) => (
+            <button key={item} type="button" className={`wk ${preset === item ? "on" : ""}`} onClick={() => setPreset(item)}>
+              {PRESET_LABELS[item]}
+            </button>
+          ))}
+        </div>
       </div>
       {preset === "custom" ? (
         <div className="custom-range">
