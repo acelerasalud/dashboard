@@ -13,6 +13,7 @@ import type {
 import { computeDeliverySummary, computeMentorSummaries } from "../../domain/entrega/metrics";
 import { AlertsTab } from "./AlertsTab";
 import { ClientFile } from "./ClientFile";
+import { EscalaLegend } from "./ClientName";
 import { ClientSearch } from "./ClientSearch";
 import { GlobalTab } from "./GlobalTab";
 import { MentorTab } from "./MentorTab";
@@ -106,6 +107,7 @@ export function EntregaPage({
     <div>
       <div className="entrega-toolbar">
         <ClientSearch clients={snapshot.clients} onSelect={openClient} />
+        <EscalaLegend />
       </div>
 
       {selectedClientId ? (

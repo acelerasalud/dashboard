@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { DeliveryClient } from "../../domain/entrega/entities";
 import { searchDeliveryClients } from "../../domain/entrega/search";
 import { deliveryStatusLabel } from "../../domain/entrega/labels";
+import { ClientName } from "./ClientName";
 
 type Props = {
   clients: readonly DeliveryClient[];
@@ -39,7 +40,7 @@ export function ClientSearch({ clients, onSelect }: Props) {
                   setQuery("");
                 }}
               >
-                <b>{client.clientName}</b>
+                <ClientName as="b" name={client.clientName} program={client.program} />
                 <span>
                   {client.mentorName} · {client.program} · {deliveryStatusLabel(client.deliveryStatus)}
                   {client.slackChannelName ? ` · #${client.slackChannelName}` : ""}

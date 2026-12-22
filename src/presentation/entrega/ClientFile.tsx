@@ -12,6 +12,8 @@ import {
 } from "../../domain/entrega/labels";
 import { StatusBadge } from "../shared/StatusBadge";
 import { ClientMetricsCard } from "./ClientMetricsCard";
+import { ClientDossierPanel } from "./ClientDossierPanel";
+import { ClientName } from "./ClientName";
 import { formatDateTimeEs, formatIsoDayEs } from "./format";
 
 type Props = {
@@ -77,7 +79,9 @@ export function ClientFile({ detail, requestedBy, repository, onClose, onDetailC
       <div className="client-file-head">
         <div>
           <span className="eyebrow">Ficha de cliente</span>
-          <h1 className="title">{client.clientName}</h1>
+          <h1 className="title">
+            <ClientName name={client.clientName} program={client.program} />
+          </h1>
           <div className="chips">
             <span className="chip">Mentor <b>{client.mentorName}</b></span>
             <span className="chip">Programa <b>{client.program}</b></span>
@@ -128,6 +132,12 @@ export function ClientFile({ detail, requestedBy, repository, onClose, onDetailC
         requestedBy={requestedBy}
         repository={repository}
         onDetailChange={onDetailChange}
+      />
+
+      <ClientDossierPanel
+        dossier={detail.dossier}
+        dossierState={detail.dossierState}
+        dossierError={detail.dossierError}
       />
 
       <div className="card">

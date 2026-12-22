@@ -13,6 +13,7 @@ import { SectionHead } from "../shared/SectionHead";
 import { StatusBadge } from "../shared/StatusBadge";
 import { formatPct } from "./format";
 import { StackedShareBar } from "./StackedShareBar";
+import { ClientName } from "./ClientName";
 
 const FILTER_LABELS: Record<ClientStatusFilter, string> = {
   todos: "Todos",
@@ -151,7 +152,7 @@ export function MentorTab({ snapshot, selectedMentor, onMentorChange, onOpenClie
                 rows.map((client) => (
                   <tr key={client.id} className="click-row" onClick={() => onOpenClient(client)}>
                     <td>
-                      <span className="nm">{client.clientName}</span>
+                      <ClientName className="nm" name={client.clientName} program={client.program} />
                       <span className="xs">{client.slackChannelName ? `#${client.slackChannelName}` : "Sin canal"}</span>
                     </td>
                     <td>{client.program}</td>

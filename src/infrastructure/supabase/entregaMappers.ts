@@ -273,7 +273,7 @@ export function mapDeliveryClient(input: unknown): Result<DeliveryClient, Mappin
   const clientName = asString(row.value.client_name, "client_name");
   const mentorCode = asString(row.value.mentor_code, "mentor_code");
   const mentorName = asString(row.value.mentor_name, "mentor_name");
-  const program = asString(row.value.program, "program");
+  const program = asString(row.value.program ?? "", "program");
   const hasLaunched = asBoolean(row.value.has_launched, "has_launched");
   const deliveryStatus = asEnum(row.value.delivery_status, DELIVERY_STATUSES, "delivery_status");
   const salesReportedCount = asNumber(row.value.sales_reported_count, "sales_reported_count");
@@ -334,7 +334,7 @@ export function mapDeliveryAlert(input: unknown): Result<DeliveryAlert, MappingE
   const id = asString(row.value.id, "id");
   const clientId = asString(row.value.client_id, "client_id");
   const clientName = asString(row.value.client_name, "client_name");
-  const program = asString(row.value.program, "program");
+  const program = asString(row.value.program ?? "", "program");
   const deliveryStatus = asEnum(row.value.delivery_status, DELIVERY_STATUSES, "delivery_status");
   const mentorCode = asString(row.value.mentor_code, "mentor_code");
   const mentorName = asString(row.value.mentor_name, "mentor_name");
