@@ -3,7 +3,7 @@ import { formatCompact } from "../../domain/caja-ventas/formatters";
 export type ChartSeries = {
   name: string;
   color: string;
-  values: number[];
+  values: readonly (number | null)[];
 };
 
 type Props = {
@@ -38,10 +38,12 @@ export function BarChart({
   const iw = width - pl - pr;
   const n = Math.max(cats.length, 1);
   const gw = iw / n;
+  const numeric = (value: number | null | undefined): number | null =>
+    typeof value === "number" && Number.isFinite(value) ? value : null;
   const totals = cats.map((_, index) =>
     stacked
-      ? series.reduce((sum, item) => sum + (item.values[index] ?? 0), 0)
-      : Math.max(...series.map((item) => item.values[index] ?? 0), 0),
+      ? series.reduce((sum, item) => sum + (numeric(item.values[index]) ?? 0), 0)
+      : Math.max(...series.map((item) => numeric(item.values[index]) ?? 0), 0),
   );
   let max = Math.max(...totals, refValue ?? 0) * 1.15 || 1;
   const step = 10 ** Math.floor(Math.log10(max / 4) || 0);
@@ -72,7 +74,7 @@ export function BarChart({
           const bx = x0 + (gw - bw) / 2;
           let acc = 0;
           series.forEach((item) => {
-            const value = item.values[index] ?? 0;
+            const value = numeric(item.values[index]) ?? 0;
             if (value > 0) {
               const y1 = y(acc + value);
               const y2 = y(acc);
@@ -103,8 +105,15 @@ export function BarChart({
           const bw = Math.min((gw * 0.6) / k, 64);
           const start = x0 + (gw - bw * k - 4 * (k - 1)) / 2;
           series.forEach((item, seriesIndex) => {
-            const value = item.values[index] ?? 0;
+            const raw = numeric(item.values[index]);
             const bx = start + seriesIndex * (bw + 4);
+            if (raw === null) {
+              nodes.push(
+                <title key={`${cat}-${item.name}-gap`}>{`${cat} · ${item.name}: Sin dato`}</title>,
+              );
+              return;
+            }
+            const value = raw;
             nodes.push(
               <rect
                 key={`${cat}-${item.name}`}

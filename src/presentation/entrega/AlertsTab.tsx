@@ -17,6 +17,7 @@ import {
 import { SectionHead } from "../shared/SectionHead";
 import { StatusBadge } from "../shared/StatusBadge";
 import { formatDateTimeEs } from "./format";
+import { ClientName } from "./ClientName";
 
 const SEVERITY_LABELS: Record<AlertSeverityFilter, string> = {
   todas: "Todas",
@@ -109,7 +110,7 @@ export function AlertsTab({ snapshot, savingId, statusError, onOpenClient, onSta
                   <span className="xs">{alert.mentorName} · {alert.program} · {deliveryStatusLabel(alert.deliveryStatus)}</span>
                 </div>
                 <button type="button" className="linkish" onClick={() => onOpenClient(alert.clientId)}>
-                  {alert.clientName}
+                  <ClientName name={alert.clientName} program={alert.program} />
                 </button>
                 <h3>{alert.title}</h3>
                 <p>{alert.description}</p>

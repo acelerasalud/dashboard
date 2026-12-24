@@ -239,6 +239,9 @@ export type DeliveryClientDetail = {
   readonly alerts: readonly DeliveryAlert[];
   readonly auditRequests: readonly AuditRequest[];
   readonly benchmarks: readonly MetricBenchmark[];
+  readonly dossier: import("./dossier").ClientDossier | null;
+  readonly dossierState: import("./dossier").DossierLoadState;
+  readonly dossierError: string | null;
 };
 
 export type WeekDateRange = {
